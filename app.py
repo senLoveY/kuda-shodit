@@ -3,7 +3,7 @@ import media
 import discover
 import planner
 import importing
-import os, json, sqlite3, time, threading, hmac, re, secrets, math
+import os, json, sqlite3, time, threading, hmac, re, secrets
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import Request, urlopen, HTTPRedirectHandler, build_opener
@@ -21,7 +21,7 @@ env=os.getenv
 TOKEN=env('BOT_TOKEN','')
 IDS=set(env('PAIR_IDS','').split(','))-{''}
 URL=env('APP_URL','').rstrip('/')
-PORT=int(env('PORT','8765'))
+PORT=int(env('PORT','8766'))
 KEY=env('DEEPSEEK_API_KEY')
 DB=env('DB_PATH',str(ROOT/'places.db'))
 if TOKEN and (len(IDS)!=2 or not all(i.isdigit() for i in IDS) or not URL.startswith('https://')):
@@ -266,6 +266,7 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path=='/save':
                     new=not p.get('id') or bool(sql("select 1 from places where id=? and json_extract(data,'$.draft')=1",p.get('id')))
                     result=save(p,uid)
+                    if uid not in result['likes']:result['likes']=[]
                     if new and not result['draft'] and TOKEN and env('NOTIFY_PARTNER')=='1':
                         threading.Thread(target=notify_added,args=(uid,result['name']),daemon=True).start()
                 elif self.path=='/delete':
