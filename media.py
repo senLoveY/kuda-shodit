@@ -23,3 +23,14 @@ def telegram(file,tg,token,video=False):
             if len(data)>20_000_000:raise ValueError('Файл больше 20 МБ')
             path.write_bytes(data)
         return video_text(path) if video else ocr(path)
+
+def video_text(path):
+    result=[]
+    with tempfile.TemporaryDirectory() as tmp:
+        frames=Path(tmp)/'frame-%03d.jpg'
+        run(['ffmpeg','-nostdin','-loglevel','error','-protocol_whitelist','file,pipe','-i',str(path),
+             '-t','90','-vf','fps=1/5,scale=720:-2','-frames:v','18',str(frames)],60)
+        for frame in sorted(Path(tmp).glob('*.jpg')):
+            try:result.extend(ocr(frame).splitlines())
+            except (OSError,subprocess.SubprocessError):break
+    return '\n'.join(dict.fromkeys(result))[:3500]

@@ -150,6 +150,12 @@ def receive(msg):
     if uid not in IDS: return
     txt=msg.get('text',msg.get('caption','')).strip()
     reply='Пришлите название и адрес или ссылку на TikTok.'
+    if msg.get('video'):
+        try:
+            text=media.telegram(msg['video'],tg,TOKEN,True)
+            if text:txt=(txt+' '+text).strip()
+            elif not txt:reply='Не удалось распознать ролик. Пришлите адрес текстом.'
+        except Exception:reply='Видео недоступно. Пришлите ролик до 20 МБ или скриншот.'
     if msg.get('photo'):
         try:
             text=media.telegram(msg['photo'][-1],tg,TOKEN)
