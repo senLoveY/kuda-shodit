@@ -21,7 +21,7 @@
             <circle cx="18" cy="15" r="4" fill="#fffdf8" />
           </svg>
         </h1>
-        <button id="switch">Список</button>
+        <button id="more" aria-label="Ещё">•••</button><button id="switch">Список</button>
       </header>
       <nav id="tabs" aria-label="Разделы"></nav>
       <div class="search">
@@ -54,6 +54,9 @@
         <div id="cards"></div>
       </section>
     </main>
+    <dialog id="extra"><div class="row"><h2>Вдвоём</h2><button class="close" onclick="this.closest('dialog').close()">✕</button></div>
+      <section id="options"><button class="choice" id="profile" hidden></button></section>
+    </dialog>
     <dialog id="draw" aria-label="Выбираем место"><small>Сегодня идём в…</small><h2></h2><button class="choice">Отмена</button></dialog>
     <dialog id="detail" aria-label="Карточка места"></dialog>
     <dialog id="edit" aria-labelledby="formTitle">

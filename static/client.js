@@ -37,7 +37,7 @@ function toast(t) {
 async function api(action, p = {}) {
   const r = await fetch('/' + action, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Telegram': tg?.initData || '' },
+    headers: {'X-Demo':sessionStorage.getItem('profile')||'demo', 'Content-Type': 'application/json', 'X-Telegram': tg?.initData || '' },
     body: JSON.stringify(p),
   })
   const d = await r.json()
@@ -335,6 +335,8 @@ function render() {
 }
 async function load(first = false) {
   db = await api('list')
+  $('profile').hidden=!db.demo
+  $('profile').textContent=db.uid==='demo'?'Демо · войти за второго':'Демо · вернуться в первый профиль'
   render()
 
   if (first) fit()
@@ -394,7 +396,8 @@ function detail(p) {
     tg?.initData ? tg.openLink(url) : window.open(url, '_blank', 'noopener')
   }
   $('like').onclick = async () => {
-    await api('like', { id: p.id })
+    const response=await api('like', { id: p.id })
+    if(response.match)toast('Совпадение! Вы оба хотите сюда')
     d.close()
     await load()
   }
@@ -615,3 +618,8 @@ function stopDrag(e){
  dragY=null
 }
 grip.onpointerup=grip.onpointercancel=stopDrag
+$('more').onclick=()=>$('extra').showModal()
+$('profile').onclick=()=>{
+ sessionStorage.setItem('profile',db.uid==='demo'?'second':'demo')
+ $('extra').close();load()
+}

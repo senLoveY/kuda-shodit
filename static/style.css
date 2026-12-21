@@ -844,3 +844,6 @@ main:is(.picking,.drafts) #chips{display:none}
 .groupPin{background:#203958;color:white;display:grid;place-items:center;border:3px solid white;box-shadow:0 2px 8px #0003;border-radius:50%;font:600 16px Golos}
 .picking .groupPin{pointer-events:none}
 .choice{display:flex;white-space:normal;width:100%;border-bottom:1px solid var(--line);padding:12px 0;text-align:left;justify-content:start}
+#more{margin-left:auto;min-width:40px;letter-spacing:1px}
+header{gap:4px}
+@media(max-width:365px){h1{font-size:21px}#switch svg{display:none}}

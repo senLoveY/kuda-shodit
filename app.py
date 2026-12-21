@@ -162,6 +162,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get('Content-Type')!='application/json': return self.send({},415)
             uid=user(self.headers.get('X-Telegram',''))
             if not uid: return self.send({'error':'Откройте через своего бота'},403)
+            if not TOKEN and self.headers.get('X-Demo')=='second': uid='second'
             n=int(self.headers.get('Content-Length',0))
             if not 0<n<800000: return self.send({},413)
             p=json.loads(self.rfile.read(n))
@@ -171,10 +172,18 @@ class Handler(BaseHTTPRequestHandler):
                 elif self.path=='/delete': result=sql('delete from places where id=?',p['id'])
                 elif self.path=='/like':
                     item=json.loads(sql('select data from places where id=?',p['id'])[0][0])
-                    item['likes']=list(set(item['likes'])^{uid})
-                    result=sql('update places set data=? where id=?',json.dumps(item),p['id'])
+                    likes=set(item['likes'])
+                    if 'want' in p:
+                        if p['want']: likes.add(uid)
+                        else: likes.discard(uid)
+                    else: likes.symmetric_difference_update({uid})
+                    item['likes']=list(likes)
+                    sql('update places set data=? where id=?',json.dumps(item),p['id'])
+                    result={'match':len(item['likes'])==2}
                 elif self.path=='/list':
-                    result=dict(uid=uid,city=env('CITY',''),places=[json.loads(r[0]) for r in sql('select data from places order by rowid desc')])
+                    result=dict(uid=uid,demo=not TOKEN,city=env('CITY',''),places=[json.loads(r[0]) for r in sql('select data from places order by rowid desc')])
+                    for place in result['places']:
+                        if uid not in place['likes']: place['likes']=[]
                 else: return self.send({},404)
             self.send(result)
         except ValueError as e: self.send({'error':str(e)},400)
