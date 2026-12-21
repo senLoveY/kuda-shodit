@@ -820,3 +820,9 @@ footer {
  #error{color:#ffa392}
  dialog input,dialog select,textarea{border-color:var(--line)}
 }
+@media(prefers-reduced-motion:no-preference){
+ .pin span,.portrait{transition:scale .18s,box-shadow .18s}
+ .sheet article{animation:appear .24s ease-out}
+ @keyframes appear{from{opacity:.4;translate:0 6px}}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

@@ -528,3 +528,10 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) load()
 })
 load(true)
+
+function feedback(type='light'){
+  if (tg?.isVersionAtLeast?.('6.1')) tg.HapticFeedback?.impactOccurred(type)
+}
+document.addEventListener('click',e=>{
+ if(e.target.closest('button,article,.pin')) feedback(e.target.closest('.create,.primary')?'medium':'light')
+},true)
