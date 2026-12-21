@@ -1,0 +1,9 @@
+*
+!requirements-media.txt
+!app.py
+!discover.py
+!planner.py
+!importing.py
+!media.py
+!static
+!static/**

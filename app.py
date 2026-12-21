@@ -302,7 +302,9 @@ class Handler(BaseHTTPRequestHandler):
         except Exception: self.send({'error':'Ошибка запроса. Для адреса можно выбрать точку вручную.'},502)
 
 if __name__=='__main__':
-    server=ThreadingHTTPServer(('127.0.0.1',PORT),Handler)
+    host=env('BIND_HOST','127.0.0.1')
+    if host!='127.0.0.1' and not TOKEN:raise SystemExit('Для внешнего доступа нужен BOT_TOKEN')
+    server=ThreadingHTTPServer((host,PORT),Handler)
     if TOKEN: threading.Thread(target=poll,daemon=True).start()
     print(f'http://127.0.0.1:{PORT}',flush=True)
     server.serve_forever()

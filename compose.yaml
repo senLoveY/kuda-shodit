@@ -1,0 +1,39 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      BIND_HOST: 0.0.0.0
+      PORT: 8766
+      DB_PATH: /data/places.db
+      HF_HOME: /data/huggingface
+      BOT_TOKEN: ${BOT_TOKEN:?Укажите BOT_TOKEN}
+      PAIR_IDS: ${PAIR_IDS:?Укажите PAIR_IDS}
+      APP_URL: https://${DOMAIN:?Укажите DOMAIN}
+      CITY: ${CITY:-Минск}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+      BRAVE_API_KEY: ${BRAVE_API_KEY:-}
+      NOTIFY_PARTNER: ${NOTIFY_PARTNER:-0}
+      VIDEO_IMPORT: ${VIDEO_IMPORT:-0}
+      WHISPER_MODEL: ${WHISPER_MODEL:-tiny}
+    volumes:
+      - places:/data
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Укажите DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+      - config:/config
+    depends_on:
+      - app
+volumes:
+  places:
+  tls:
+  config:
