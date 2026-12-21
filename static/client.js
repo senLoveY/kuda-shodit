@@ -456,6 +456,7 @@ function edit(p = {}) {
   if (p.lat != null) place(p)
   $('edit').showModal()
   $('edit').scrollTop = 0
+  if(p.draft && p.address && !pos)$('find').click()
 }
 $('address').oninput = () => {
   pos = null

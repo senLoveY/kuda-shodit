@@ -124,3 +124,7 @@ class PairAPI(unittest.TestCase):
         result=app.planner.recommend([place],'парк','',lambda *args:{'choices':[{'message':{'content':content}}]},'test')
         self.assertTrue(result['ai'])
         self.assertEqual([x['id'] for x in result['picks']],[place['id']])
+
+    def test_explicit_address(self):
+        self.assertEqual(app.importing.address('Минск, улица Фрунзе, дом 2.'),'улица Фрунзе, дом 2')
+        self.assertEqual(app.importing.address('рядом с парком'),'')

@@ -37,3 +37,8 @@ def key(link):
 
 def links(text):
     return list(dict.fromkeys(url.rstrip('.,);]') for url in re.findall(r'https://[^\s<>"\x27]+',text) if len(url)<=1500))
+
+def address(text):
+    """Keep only an explicit street and house number; do not guess the city."""
+    found=re.search(r'\b(?:улица|ул\.?|проспект|пр-т|переулок|пер\.?|площадь|пл\.?)\s+[А-ЯЁа-яёІіЎў\- ]{2,55}?,?\s+(?:дом\s+|д\.\s*)?\d{1,4}(?:/\d+)?[а-яА-Я]?\b',text,re.I)
+    return found[0] if found else ''

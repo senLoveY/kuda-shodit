@@ -137,7 +137,7 @@ def enrich(d,raw):
     try: info=extract(raw)
     except Exception: info={}
     try:
-        d.update(name=str(info.get('name') or d.get('name',''))[:100],address=str(info.get('address') or '')[:350],note=(raw.strip() or txt)[:3000])
+        d.update(name=str(info.get('name') or d.get('name',''))[:100],address=str(info.get('address') or importing.address(raw))[:350],note=(raw.strip() or txt)[:3000])
         with lock:
             sql("update places set data=? where id=? and json_extract(data,'$.draft')=1",json.dumps(d),d['id'])
     except Exception: pass
@@ -176,7 +176,7 @@ def receive(msg):
             if text:txt=(txt+' '+text).strip()
             elif not txt:reply='Не видно текста. Пришлите адрес сообщением.'
         except Exception:reply='Не удалось прочитать изображение. Пришлите текст или адрес.'
-    if txt.startswith('/ask ') or (txt.endswith('?') and not importing.links(txt)):
+    if txt.startswith('/ask ') or (not msg.get('photo') and not msg.get('video') and txt.endswith('?') and not importing.links(txt)):
         answer=recommend(dict(query=txt.removeprefix('/ask ')))
         reply=('Подборка DeepSeek' if answer['ai'] else 'Локальный подбор')+'\n'
         reply+='\n\n'.join(p['name']+' — '+p['reason'] for p in answer['picks']) or 'Нет подходящих мест с известной ценой.'
@@ -188,7 +188,7 @@ def receive(msg):
         except ValueError as e:reply=str(e)
     elif txt and not txt.startswith('/'):
         match=re.search(r'https://\S+',txt)
-        link=match[0] if match else ''
+        link=match[0].rstrip('.,);]') if match else ''
         raw=txt.replace(link,'') if link else txt
         d=add_draft(link,txt,uid)
         if not d:
