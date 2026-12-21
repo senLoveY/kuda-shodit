@@ -852,3 +852,6 @@ header{gap:4px}
 #slide h2,#outcome{margin:8px 0}
 #slide .cover{height:28dvh}
 #stars button{width:44px;font-size:28px;color:var(--red)}
+#chips button{flex:none}
+.pin img.portrait{aspect-ratio:1;max-width:none!important;width:46px!important;height:46px!important;object-fit:cover}
+.pin{display:flex;align-items:center;justify-content:center}
