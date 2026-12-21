@@ -1,0 +1,530 @@
+const $ = (id) => document.getElementById(id),
+  tg = window.Telegram?.WebApp
+tg?.ready()
+tg?.expand()
+const esc = (s) =>
+  String(s ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+const cats = ['☕ Кафе', '🍕 Еда', '🌿 Прогулки', '🎨 Творчество', '🎬 Досуг', '✨ Другое']
+$('kind').innerHTML = cats
+  .map((c) => '<option value="' + c + '">' + c.slice(c.indexOf(' ') + 1) + '</option>')
+  .join('')
+$('category').innerHTML = '<option value="">Все места</option>' + $('kind').innerHTML
+const map = L.map('map', { attributionControl: false }).setView([53.9, 27.56], 13),
+  pins = L.layerGroup().addTo(map)
+L.control.attribution({ prefix: false }).addTo(map)
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '© <a href="https://osm.org/copyright">OpenStreetMap</a>',
+}).addTo(map)
+let db = { places: [] },
+  tab = 0,
+  origin,
+  mode = '',
+  item = {},
+  pos,
+  shown = [],
+  timer,
+  skipped = new Set()
+function toast(t) {
+  $('toast').textContent = t
+  clearTimeout(timer)
+  timer = setTimeout(() => ($('toast').textContent = ''), 4000)
+}
+async function api(action, p = {}) {
+  const r = await fetch('/' + action, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Telegram': tg?.initData || '' },
+    body: JSON.stringify(p),
+  })
+  const d = await r.json()
+  if (!r.ok) throw Error(d.error || 'Ошибка запроса')
+  return d
+}
+window.onunhandledrejection = (e) => toast(e.reason.message)
+const dist = (p) => (origin ? map.distance(origin, p) : 0)
+const main = document.querySelector('main')
+let listing = false
+const paths = [
+  'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16',
+  'M12 21S2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-10 13-10 13z',
+  'M8 12l3 3 6-7M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
+  'M3 13l4-9h10l4 9v7H3zM3 13h5l2 3h4l2-3h5',
+]
+function icon(path) {
+  return (
+    '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+    path +
+    '"/></svg>'
+  )
+}
+const symbols = [
+  'M3 9h14v5a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM17 10h2a3 3 0 0 1 0 6h-2M7 3v2m6-2v2',
+  'M4 3v6a3 3 0 0 0 6 0V3M7 3v18m12 0V3q-5 4-5 11h5',
+  'M12 22v-8M12 18l-3-3M12 15l3-3M8 18q-8-1-3-8-1-4 3-5 4-7 8 0 4 1 3 5 5 7-3 8',
+  'M4 16 17 3q4-2 4 3L8 20l-6 2zM13 7l4 4M4 16l4 4',
+  'M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM15 5v2m0 4v2m0 4v2',
+  'M12 2l2.8 7.2L22 12l-7.2 2.8L12 22l-2.8-7.2L2 12l7.2-2.8z',
+]
+const colors = ['#bd4a2d', '#ae374a', '#237353', '#7451a0', '#275c99', '#83571f']
+const plus = icon('M5 12h14M12 5v14')
+const arrow = icon('m9 6 6 6-6 6')
+const nameOf = (p) => esc(p.category?.split(' ').slice(1).join(' ') || 'Черновик')
+$('gps').innerHTML = icon('M3 10 21 3l-7 18-3-8z')
+$('point').innerHTML = icon(
+  'M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13zM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+)
+$('pick').insertAdjacentHTML('afterbegin', $('point').innerHTML)
+$('random').insertAdjacentHTML(
+  'afterbegin',
+  icon('M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3M14 9q2-3 4-3h3m-3-3 3 3-3 3'),
+)
+$('photo').onchange = () => {
+  $('fileName').textContent = $('photo').files[0]?.name || 'Добавить фото'
+}
+function layout() {
+  main.classList.toggle('list', listing || tab === 3)
+  main.classList.toggle('drafts', tab === 3)
+  main.classList.toggle('picking', !!mode)
+  $('switch').innerHTML = listing
+    ? icon(paths[0]) + 'Карта'
+    : icon('M8 5h13M8 12h13M8 19h13M3 5h.3M3 12h.3M3 19h.3') + 'Список'
+  $('switch').setAttribute('aria-label', listing ? 'Показать карту' : 'Показать список')
+  map.invalidateSize({ debounceMoveend: true })
+}
+function fit() {
+  if (shown.length && tab !== 3)
+    map.fitBounds(
+      shown.map((p) => [p.lat, p.lng]),
+      { maxZoom: 15, paddingTopLeft: [32, 95], paddingBottomRight: [65, 42], animate: false },
+    )
+}
+$('switch').onclick = () => {
+  listing = !listing
+  layout()
+  if (!listing) fit()
+}
+new ResizeObserver(() => map.invalidateSize({ debounceMoveend: true })).observe($('map'))
+function keyboard() {
+  const v = window.visualViewport
+  if (!v) return
+  document.documentElement.style.setProperty('--keyboard', Math.max(145, v.height - 10) + 'px')
+  document.documentElement.style.setProperty(
+    '--offset',
+    Math.max(0, innerHeight - v.height - v.offsetTop) + 'px',
+  )
+  if (document.activeElement?.closest('dialog'))
+    document.activeElement.scrollIntoView({ block: 'nearest' })
+}
+window.visualViewport?.addEventListener('resize', keyboard)
+keyboard()
+const markers = new Map()
+const cards = $('cards')
+let scrollTimer
+function focusPlace(p) {
+  if (!p || p.draft || mode || !$('map').clientWidth) return
+  markers.forEach((marker, id) => {
+    const current = id === p.id
+    marker.setZIndexOffset(current ? 1000 : 0)
+    marker.getElement()?.classList.toggle('selected', current)
+  })
+  map.panTo(p, { animate: !matchMedia('(prefers-reduced-motion: reduce)').matches, duration: 0.25 })
+}
+cards.addEventListener('scroll', () => {
+  clearTimeout(scrollTimer)
+  if (cards.scrollWidth <= cards.clientWidth) return
+  scrollTimer = setTimeout(() => {
+    const step = cards.children[1]?.offsetLeft - cards.children[0]?.offsetLeft
+    if (step > 0) focusPlace(shown[Math.round(cards.scrollLeft / step)])
+  }, 100)
+})
+function render() {
+  clearTimeout(scrollTimer)
+  markers.clear()
+  pins.clearLayers()
+  if (origin) L.circleMarker(origin, { radius: 9, fillOpacity: 1 }).addTo(pins)
+  const drafts = db.places.filter((p) => p.draft).length
+  const tabs = $('tabs')
+  tabs.replaceChildren()
+  const labels = ['Карта', 'Хотим оба', 'Были', 'Разобрать']
+  labels.forEach((name, i) => {
+    if (i === 2) {
+      const add = document.createElement('button')
+      add.className = 'create'
+      add.setAttribute('aria-label', 'Добавить место')
+      add.innerHTML = icon('M5 12h14M12 5v14')
+      add.onclick = () => edit()
+      tabs.append(add)
+    }
+    const b = document.createElement('button')
+    b.innerHTML = icon(paths[i]) + name + (i === 3 && drafts ? '<sup>' + drafts + '</sup>' : '')
+    b.className = i === tab ? 'on' : ''
+    b.setAttribute('aria-pressed', String(i === tab))
+    b.onclick = () => {
+      tab = i
+      $('category').value = $('filter').value = ''
+      listing = i !== 0
+      render()
+      $('cards').scrollTop = 0
+      if (!listing || $('map').clientWidth) fit()
+    }
+    tabs.append(b)
+  })
+  layout()
+  shown = db.places.filter(
+    (p) =>
+      (tab === 3
+        ? p.draft
+        : !p.draft && (tab === 2 ? p.visited : !p.visited && (tab === 0 || p.likes.length === 2))) &&
+      (!$('category').value || p.category === $('category').value) &&
+      [p.name, p.address, p.note].join(' ').toLowerCase().includes($('filter').value.toLowerCase()),
+  )
+  if (origin && tab !== 3) shown.sort((a, b) => dist(a) - dist(b))
+  $('random').hidden = !shown.length || tab === 3
+  $('cards').replaceChildren()
+  const title =
+    origin && tab !== 3 ? 'По расстоянию' : ['Наши места', 'Хотим оба', 'Уже были', 'Разобрать'][tab]
+  $('count').innerHTML = title + '<span>' + shown.length + '</span>'
+  $('count').parentElement.hidden = !shown.length
+  if (!shown.length) {
+    const filtered = $('category').value || $('filter').value
+    const [heading, body, action] = filtered
+      ? ['Ничего не нашли', 'Попробуйте другое название или категорию.', 'Сбросить поиск']
+      : [
+          ['Куда пойдём?', 'Сохраните первое место для вашей прогулки.', 'Добавить место'],
+          [
+            'Пока без совпадений',
+            'Нажмите «Хочу» в карточке. Здесь появятся места, которые выбрали оба.',
+            'К нашим местам',
+          ],
+          [
+            'Здесь будут ваши прогулки',
+            'После встречи нажмите «Мы были» в карточке места.',
+            'К нашим местам',
+          ],
+          [
+            'Всё разобрали',
+            'Отправьте боту ссылку или адрес, чтобы сохранить их здесь.',
+            'К нашим местам',
+          ],
+        ][tab]
+    $('cards').innerHTML =
+      '<div class="empty"><div><h2>' +
+      heading +
+      '</h2><p>' +
+      body +
+      '</p><button id="emptyAction">' +
+      (!filtered && !tab ? plus : '') +
+      action +
+      '</button></div><img src="/cafe.svg" alt=""></div>'
+    $('emptyAction').onclick = () => {
+      if (filtered) {
+        $('category').value = $('filter').value = ''
+        render()
+        fit()
+      } else if (tab) $('tabs').firstChild.click()
+      else edit()
+    }
+  }
+  for (const p of shown) {
+    const index = cats.indexOf(p.category),
+      n = index < 0 ? 5 : index
+    const symbol = icon(symbols[n]),
+      tone = colors[n]
+    if (!p.draft)
+      markers.set(
+        p.id,
+        L.marker(p, {
+          title: p.name,
+          icon: L.divIcon({
+            html: '<span style="--tone:' + tone + '">' + symbol + '</span>',
+            className: 'pin',
+            iconSize: [44, 44],
+            iconAnchor: [22, 47],
+          }),
+        })
+          .addTo(pins)
+          .on('click', () => {
+            if (!mode) detail(p)
+          }),
+      )
+    const a = document.createElement('article')
+    a.style.setProperty('--tone', tone)
+    const distance = p.draft ? 0 : dist(p)
+    const howFar =
+      distance < 1000
+        ? Math.round(distance) + ' м'
+        : (distance / 1000).toFixed(1).replace('.', ',') + ' км'
+    a.innerHTML =
+      (p.photo
+        ? '<img alt="" src="' + esc(p.photo) + '">'
+        : '<span class="tile">' + symbol + '</span>') +
+      '<div><small>' +
+      nameOf(p) +
+      (origin && !p.draft ? ' · ' + howFar + ' по прямой' : '') +
+      '</small><b>' +
+      esc(p.name || 'Уточнить адрес') +
+      '</b><p>' +
+      esc((p.address || p.note || '').slice(0, 95)) +
+      '</p></div>' +
+      arrow
+    a.tabIndex = 0
+    a.setAttribute('role', 'button')
+    a.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        a.click()
+      }
+    }
+    a.onclick = () => (p.draft ? edit(p) : detail(p))
+    $('cards').append(a)
+  }
+}
+async function load(first = false) {
+  db = await api('list')
+  render()
+
+  if (first) fit()
+}
+function detail(p) {
+  focusPlace(p)
+  const d = $('detail')
+  const route =
+    'https://yandex.ru/maps/?rtext=' +
+    (origin ? [origin.lat, origin.lng].join(',') : '') +
+    '~' +
+    p.lat +
+    ',' +
+    p.lng +
+    '&rtt='
+  const liked = p.likes.includes(db.uid)
+  d.innerHTML =
+    '<div class="row"><small>' +
+    nameOf(p) +
+    ' · ' +
+    (p.by === db.uid ? 'Добавлено мной' : 'Добавлено партнёром') +
+    '</small><button class="close" id="close" aria-label="Закрыть">✕</button></div>' +
+    (p.photo ? '<img class="cover" alt="" src="' + esc(p.photo) + '">' : '') +
+    '<h2>' +
+    esc(p.name) +
+    '</h2><p class="address">' +
+    esc(p.address) +
+    '</p>' +
+    (p.note ? '<p class="note">' + esc(p.note) + '</p>' : '') +
+    ['menu', 'source']
+      .map((k, i) =>
+        p[k]
+          ? '<a target="_blank" rel="noopener noreferrer" href="' +
+            esc(p[k]) +
+            '">' +
+            (i ? 'Источник' : 'Меню') +
+            ' ↗</a>'
+          : '',
+      )
+      .join('') +
+    '<div class="row tools"><button id="like" class="' +
+    (liked ? 'liked' : '') +
+    '" aria-pressed="' +
+    liked +
+    '">' +
+    icon(paths[1]) +
+    'Хочу</button><button id="visit">' +
+    icon(paths[2]) +
+    (p.visited ? 'Вернуть' : 'Мы были') +
+    '</button><button id="change">' +
+    icon(symbols[3]) +
+    'Изменить</button></div>' +
+    '<small>Маршрут в Яндекс Картах</small><div class="row"><select id="way" aria-label="Способ передвижения"><option value="pd">Пешком</option><option value="auto">На машине</option><option value="mt">Транспорт</option></select><button class="primary" id="go">Поехали ↗</button></div>'
+  $('close').onclick = () => d.close()
+  $('go').onclick = () => {
+    const url = route + $('way').value
+    tg?.initData ? tg.openLink(url) : window.open(url, '_blank', 'noopener')
+  }
+  $('like').onclick = async () => {
+    await api('like', { id: p.id })
+    d.close()
+    await load()
+  }
+  $('visit').onclick = async () => {
+    await api('save', { ...p, visited: !p.visited })
+    d.close()
+    await load()
+  }
+  $('change').onclick = () => {
+    d.close()
+    edit(p)
+  }
+  d.showModal()
+}
+function place(ll) {
+  pos = L.latLng(ll)
+  map.setView(pos, 16)
+  $('coords').textContent = pos.lat.toFixed(5) + ', ' + pos.lng.toFixed(5)
+}
+function edit(p = {}) {
+  $('formTitle').textContent = p.id ? 'Изменить место' : 'Новое место'
+  $('fileName').textContent = p.photo ? 'Заменить фото' : 'Добавить фото'
+  item = p
+  pos = null
+  $('form').reset()
+  $('results').replaceChildren()
+  $('error').textContent = $('coords').textContent = ''
+  $('title').value = p.name || ''
+  $('kind').value = p.category || cats[0]
+  for (const k of ['address', 'source', 'menu', 'note']) $(k).value = p[k] || ''
+  $('remove').hidden = !p.id
+  if (p.lat != null) place(p)
+  $('edit').showModal()
+  $('edit').scrollTop = 0
+}
+$('address').oninput = () => {
+  pos = null
+  $('coords').textContent = ''
+  $('results').replaceChildren()
+}
+$('find').onclick = async () => {
+  const q = $('address').value || $('title').value
+  if (!q) return
+  $('results').textContent = 'Ищем…'
+  try {
+    const matches = await api('search', { q: [q, db.city].filter(Boolean).join(', ') })
+    if (q !== ($('address').value || $('title').value)) return
+    $('results').textContent = matches.length ? '' : 'Не нашли. Укажите точку на карте.'
+    for (const m of matches) {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.textContent = m.address
+      b.onclick = () => {
+        place(m)
+        $('address').value = m.address
+        $('results').replaceChildren()
+      }
+      $('results').append(b)
+      if (matches.length === 1) b.click()
+    }
+  } catch (e) {
+    $('results').textContent = e.message
+  }
+}
+$('remove').onclick = async () => {
+  if (confirm('Удалить у обоих?')) {
+    await api('delete', { id: item.id })
+    $('edit').close()
+    await load()
+  }
+}
+async function photo(file) {
+  if (!file) return item.photo || ''
+  const img = await createImageBitmap(file),
+    c = document.createElement('canvas'),
+    s = Math.min(1, 850 / Math.max(img.width, img.height))
+  c.width = img.width * s
+  c.height = img.height * s
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+  const data = c.toDataURL('image/jpeg', 0.72)
+  if (data.length > 600000) throw Error('Выберите фото поменьше')
+  return data
+}
+$('form').onsubmit = async (e) => {
+  e.preventDefault()
+  try {
+    if (!pos) throw Error('Найдите адрес или укажите точку на карте')
+    const name = $('title').value.trim()
+    if (
+      db.places.some(
+        (p) =>
+          !p.draft &&
+          p.id !== item.id &&
+          map.distance(p, pos) < 60 &&
+          p.name.toLowerCase() === name.toLowerCase(),
+      ) &&
+      !confirm('Такое место уже есть рядом. Добавить ещё раз?')
+    )
+      return
+    await api('save', {
+      ...item,
+      draft: false,
+      name,
+      lat: pos.lat,
+      lng: pos.lng,
+      category: $('kind').value,
+      address: $('address').value,
+      note: $('note').value,
+      menu: $('menu').value,
+      source: $('source').value,
+      photo: await photo($('photo').files[0]),
+    })
+    $('edit').close()
+    tab = item.visited ? 2 : 0
+    listing = false
+    layout()
+    map.setView(pos, 16)
+    $('category').value = $('filter').value = ''
+    await load()
+  } catch (err) {
+    $('error').textContent = err.message
+  }
+}
+function select(m) {
+  mode = m
+  $('hint').hidden = !m
+  layout()
+  if (m === 'place' && pos) map.setView(pos, 16)
+}
+$('pick').onclick = () => {
+  $('edit').close()
+  select('place')
+  $('map').scrollIntoView({ block: 'center' })
+}
+$('point').onclick = () => select('from')
+$('cancel').onclick = () => {
+  if (mode === 'place') $('edit').showModal()
+  select('')
+}
+map.on('click', (e) => {
+  if (mode === 'place') {
+    place(e.latlng.wrap())
+    select('')
+    $('edit').showModal()
+    return
+  } else if (mode === 'from') {
+    origin = e.latlng.wrap()
+    listing = true
+    render()
+  }
+  select('')
+})
+$('gps').onclick = () =>
+  navigator.geolocation.getCurrentPosition(
+    ({ coords: c }) => {
+      origin = L.latLng(c.latitude, c.longitude)
+      map.setView(origin, 14)
+      listing = true
+      render()
+    },
+    () => toast('Выберите точку кнопкой «Отсюда»'),
+    { timeout: 10000 },
+  )
+$('filter').oninput = $('category').onchange = () => {
+  render()
+  if ($('map').clientWidth) fit()
+}
+
+$('random').onclick = () => {
+  if (!shown.length || tab === 3) return toast('Выберите список с местами на карте')
+  let options = shown.filter((p) => !skipped.has(p.id))
+  if (!options.length) {
+    skipped.clear()
+    options = shown
+  }
+  const p = options[Math.floor(Math.random() * options.length)]
+  skipped.add(p.id)
+  detail(p)
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) load()
+})
+load(true)

@@ -147,7 +147,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
     def do_GET(self):
         path=self.path.split('?')[0]
-        files={'/':'text/html; charset=utf-8','/leaflet.js':'application/javascript','/leaflet.css':'text/css'}
+        files={'/':'text/html; charset=utf-8','/leaflet.js':'application/javascript','/leaflet.css':'text/css',
+               '/style.css':'text/css', '/client.js':'application/javascript',
+               '/cafe.svg':'image/svg+xml', '/fonts/golos.ttf':'font/ttf',
+               '/fonts/lora.ttf':'font/ttf'}
         if path not in files: return self.send({},404)
         data=(ROOT/'static'/('index.html' if path=='/' else path[1:])).read_bytes()
         if path=='/' and TOKEN:

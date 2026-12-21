@@ -1,303 +1,103 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Куда сходить</title><link rel="stylesheet" href="/leaflet.css">
-<style>
-*{box-sizing:border-box}body{margin:auto;max-width:920px;background:#faf7ee;color:#192f27;font:16px system-ui}main{padding:18px}header,.row,nav{display:flex;align-items:center;gap:8px}header{justify-content:space-between;margin:10px 0 20px}h1,h2,p{margin:6px 0}h1{font: bold clamp(26px,6vw,42px) Georgia;letter-spacing:-1px}small{color:#596b61}button,input,textarea,select,a.btn{border:0;border-radius:16px;padding:12px;background:white;color:inherit;font:inherit;min-width:0}button,a.btn{font-weight:600;cursor:pointer;white-space:nowrap}button:hover{filter:brightness(.94)}.green,nav .on{background:#184738;color:white}.hot{background:#ffbb98}nav,.scroll{overflow:auto;padding:6px 0}#map{height:clamp(270px,44vh,490px);border-radius:24px;margin:12px 0;background:#e5e9dd}input,select,textarea{width:100%;margin:5px 0;border:1px solid #e8e4da}article{display:flex;align-items:center;gap:14px;padding:12px;background:white;margin:10px 0;border-radius:22px;cursor:pointer;overflow-wrap:anywhere}article div{flex:1;min-width:0}article img,.tile{width:74px;height:74px;border-radius:16px;object-fit:cover}.tile{display:grid;place-items:center;background:#ffebda;font-size:30px}.pin{display:grid;place-items:center;background:#fff;border:3px solid #164738;border-radius:100%;font-size:20px;box-shadow:0 3px 8px #0003}dialog{border:none;background:#faf7ee;color:inherit;border-radius:24px;padding:20px;width:min(94vw,480px);overflow-wrap:anywhere}dialog::backdrop{background:#13251d77}.cover{width:100%;max-height:250px;object-fit:cover;border-radius:16px}a{color:#215841}#toast{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#193b31;color:white;border-radius:12px;padding:12px;z-index:2000;width:max-content;max-width:90%}#toast:empty{display:none}#results button{white-space:normal;text-align:left;width:100%;margin-bottom:4px}#detail p{white-space:pre-line;margin:14px 0}.btn{display:block;text-align:center;text-decoration:none;margin:12px 0}#detail .green{background:#184738;color:white}#hint{padding:8px;background:#ffdfbc;border-radius:12px}
-#switch, #tabs svg, #tabs .create { display:none }
-button,input,select { min-height:44px }
-body:has(dialog[open]) { overflow:hidden }
-:focus-visible { outline:3px solid #b75b27; outline-offset:2px }
-@media (max-width:720px), (max-height:520px) and (pointer:coarse) {
-  :root {
-    --bottom:max(env(safe-area-inset-bottom),var(--tg-safe-area-inset-bottom,0px),var(--tg-content-safe-area-inset-bottom,0px));
-    --top:max(env(safe-area-inset-top),var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px);
-    --height:var(--tg-viewport-stable-height,100dvh);
-  }
-  body { max-width:none; overflow:hidden }
-  main {
-    height:100vh; height:var(--height);
-    display:flex; flex-direction:column; gap:9px;
-    padding:calc(10px + var(--top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));
-  }
-  main>header { margin:0 2px }
-  h1 { font-size:clamp(24px,7vw,32px); margin:0 }
-  #brand,#add { display:none }
-  #switch { color:#184738; display:flex; align-items:center; gap:6px; background:#e1ebdf; padding:0 13px; font-size:14px }
-  .search { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,46%) }
-  .search #category { width:100% !important }
-  .search input,.search select { margin:0; border-radius:14px; padding:10px }
-  #map { flex:1; min-height:0; margin:0; border-radius:20px; isolation:isolate }
-  #map .leaflet-control-zoom a { width:42px; height:42px; line-height:42px }
-  #map .leaflet-control-zoom { border:0; border-radius:14px; overflow:hidden; box-shadow:0 2px 12px #163c3022 }
-  #map .leaflet-control-attribution { font-size:10px }
-  .actions { display:grid; grid-template-columns:1fr 1fr 1.55fr; overflow:visible; gap:6px; padding:0 }
-  .actions button { padding:0 3px; font-size:clamp(12px,3.55vw,16px); min-height:46px; border-radius:15px }
-  .actions button:disabled { opacity:.58 }
-  #tabs {
-    order:10; flex-shrink:0; display:grid; grid-template-columns:repeat(5,minmax(0,1fr));
-    background:white; padding:8px 0 calc(8px + var(--bottom)); gap:0;
-    margin:0 -12px; box-shadow:0 -2px 20px #193b3109; border-radius:22px 22px 0 0;
-  }
-  #tabs button {
-    display:flex; flex-direction:column; align-items:center; justify-content:center;
-    padding:0; font-size:clamp(10px,2.9vw,13px); gap:4px;
-    color:#65756d; height:52px; border-radius:16px; position:relative;
-  }
-  #tabs .on { background:#e6f0e5; color:#124633 }
-  #tabs .create { display:flex; width:50px; height:50px; align-self:center; justify-self:center; color:white; background:#184738 }
-  #tabs svg { display:block }
-  #tabs sup { position:absolute; top:0; right:8%; background:#ffbb98; color:#192f27; padding:2px 5px; border-radius:20px }
-  #count,#cards { display:none }
-  main.list #map,main.drafts #switch,main.drafts .actions,main.drafts #category { display:none }
-  main.list #count { display:block; font-size:18px; margin:6px 0 0 }
-  main.list #cards { display:block; overflow:auto; flex:1; min-height:0; overscroll-behavior:contain }
-  article { gap:10px; font-size:15px; margin:0 0 10px }
-  article img,.tile { width:60px; height:60px }
-  article p { font-size:14px; color:#50685e }
-  #hint { font-size:14px }
-  #hint:not([hidden]) { display:flex; align-items:center; justify-content:space-between }
-  main.picking :is(header,.search,#tabs,.actions,#cards,#count) { display:none }
-  main.picking #map { display:block; margin-bottom:calc(10px + var(--bottom)) }
-  #toast { bottom:calc(85px + var(--bottom)) }
-  dialog {
-    margin:auto auto 0; bottom:var(--offset,0px); width:100%; max-width:100%;
-    max-height:90vh; max-height:min(calc(var(--height) - 12px - (var(--top))),var(--keyboard,95dvh));
-    padding:12px 16px calc(16px + var(--bottom)); border-radius:26px 26px 0 0; overscroll-behavior:contain;
-  }
-  dialog header { margin:0 }
-  dialog .scroll { display:grid; grid-template-columns:1fr 1fr; overflow:visible }
-  #change { grid-column:1/-1 }
-  #detail .row button,#find,#cancel,#remove { flex-shrink:0 }
-  #detail a { display:inline-block; padding:12px 10px }
-  #pick { width:100%; color:#184738; background:#e1ebdf }
-  #coords { display:block; margin:4px 0 }
-  #error { color:#983323 }
-  #form>div:last-of-type { position:sticky; bottom:0; background:#faf7ee; padding:6px 0 }
-  #form .green { flex:1 }
-  @media (max-height:490px) {
-    main { gap:5px; padding-top:calc(4px + var(--top)) }
-    main>header h1 { display:none }
-    main>header { position:absolute; right:max(12px,env(safe-area-inset-right)) }
-    .search { margin-right:100px }
-    #tabs button { height:44px }
-    #tabs { padding-top:3px; padding-bottom:calc(3px + var(--bottom)) }
-    #map .leaflet-control-zoom { display:none }
-  }
-}
-</style>
-<!--tg--><script src="/leaflet.js"></script>
-<main><header><div><small id="brand">НАША КАРТА</small><h1>Куда сходить</h1></div><button class="green" id="switch">Список</button><button class="green" id="add">＋ Место</button></header>
-<nav id="tabs" aria-label="Разделы"></nav>
-<div class="row search"><input type="search" aria-label="Поиск по местам" id="filter" placeholder="Поиск по местам"><select id="category" aria-label="Категория" style="width:44%"></select></div>
-<div id="hint" hidden>Нажмите на нужную точку карты <button id="cancel">Отмена</button></div>
-<div id="map"></div>
-<div class="row scroll actions"><button id="gps">◎ Я здесь</button><button id="point">⚑ Отсюда</button><button id="random" class="hot">Выбрать за нас</button></div>
-<h2 id="count"></h2><section id="cards"></section></main>
-<dialog id="detail" aria-label="Карточка места"></dialog>
-<dialog id="edit" aria-labelledby="formTitle"><form id="form">
-<div class="row"><h2 id="formTitle">Место</h2><button type="button" style="margin-left:auto" aria-label="Закрыть" onclick="this.closest('dialog').close()">✕</button></div>
-<input id="title" placeholder="Название" required maxlength="100"><select id="kind" aria-label="Категория места"></select>
-<div class="row"><input id="address" placeholder="Город, улица, дом"><button type="button" id="find">Найти</button></div>
-<div id="results"></div><small id="coords"></small>
-<button type="button" id="pick">Указать на карте</button>
-<textarea id="note" rows="3" placeholder="Чем понравилось?"></textarea>
-<input id="source" placeholder="TikTok или сайт · https://" type="url">
-<input id="menu" placeholder="Меню · https://" type="url">
-<label>Фото<input id="photo" type="file" accept="image/*"></label>
-<div class="row"><button class="green">Сохранить</button><button id="remove" type="button">Удалить</button></div><p id="error" role="alert"></p></form></dialog>
-<div id="toast" role="status"></div>
-<script>
-const $=id=>document.getElementById(id),tg=window.Telegram?.WebApp
-tg?.ready();tg?.expand()
-const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const cats=['☕ Кафе','🍕 Еда','🌿 Прогулки','🎨 Творчество','🎬 Досуг','✨ Другое']
-$('kind').innerHTML=cats.map(c=>'<option>'+c+'</option>').join('')
-$('category').innerHTML='<option value="">Все места</option>'+$('kind').innerHTML
-const map=L.map('map').setView([53.9,27.56],11), pins=L.layerGroup().addTo(map)
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://osm.org/copyright">OpenStreetMap</a>'}).addTo(map)
-let db={places:[]},tab=0,origin,mode='',item={},pos,shown=[],timer,skipped=new Set()
-function toast(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',4000)}
-async function api(action,p={}){
- const r=await fetch('/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Telegram':tg?.initData||''},body:JSON.stringify(p)})
- const d=await r.json()
- if(!r.ok)throw Error(d.error||'Ошибка запроса')
- return d
-}
-window.onunhandledrejection=e=>toast(e.reason.message)
-const dist=p=>origin?map.distance(origin,p):0
-const main=document.querySelector('main')
-let listing=false
-const paths=[
- 'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16',
- 'M12 21S2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-10 13-10 13z',
- 'M8 12l3 3 6-7M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
- 'M3 13l4-9h10l4 9v7H3zM3 13h5l2 3h4l2-3h5'
-]
-function icon(path){
- return '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'
-}
-function layout(){
- main.classList.toggle('list',listing||tab===3)
- main.classList.toggle('drafts',tab===3)
- main.classList.toggle('picking',!!mode)
- $('switch').textContent=listing?'Карта':'Список'
- $('switch').setAttribute('aria-label',listing?'Показать карту':'Показать список')
- map.invalidateSize({debounceMoveend:true})
-}
-function fit(){
- if(shown.length&&tab!==3)map.fitBounds(shown.map(p=>[p.lat,p.lng]),{maxZoom:15,padding:[30,30],animate:false})
-}
-$('switch').onclick=()=>{listing=!listing;layout();if(!listing)fit()}
-new ResizeObserver(()=>map.invalidateSize({debounceMoveend:true})).observe($('map'))
-function keyboard(){
- const v=window.visualViewport
- if(!v)return
- document.documentElement.style.setProperty('--keyboard',Math.max(145,v.height-10)+'px')
- document.documentElement.style.setProperty('--offset',Math.max(0,innerHeight-v.height-v.offsetTop)+'px')
- if(document.activeElement?.closest('dialog'))document.activeElement.scrollIntoView({block:'nearest'})
-}
-window.visualViewport?.addEventListener('resize',keyboard)
-keyboard()
-function render(){
- pins.clearLayers()
- if(origin)L.circleMarker(origin,{radius:9,fillOpacity:1}).addTo(pins)
- const drafts=db.places.filter(p=>p.draft).length
- const tabs=$('tabs')
- tabs.replaceChildren()
- const labels=['Карта','Хотим оба','Были','Разобрать']
- labels.forEach((name,i)=>{
-   if(i===2){
-     const add=document.createElement('button')
-     add.className='create'
-     add.setAttribute('aria-label','Добавить место')
-     add.innerHTML=icon('M5 12h14M12 5v14')
-     add.onclick=()=>$('add').click()
-     tabs.append(add)
-   }
-   const b=document.createElement('button')
-   b.innerHTML=icon(paths[i])+name+(i===3&&drafts?'<sup>'+drafts+'</sup>':'')
-   b.className=i===tab?'on':''
-   b.setAttribute('aria-pressed',String(i===tab))
-   b.onclick=()=>{
-     tab=i
-     $('category').value=$('filter').value=''
-     listing=i!==0
-     render()
-     $('cards').scrollTop=0
-     if(i===0)fit()
-   }
-   tabs.append(b)
- })
- layout()
- shown=db.places.filter(p=>(tab===3?p.draft:!p.draft&&(tab===2?p.visited:!p.visited&&(tab===0||p.likes.length===2)))&&
- (!$('category').value||p.category===$('category').value)&&[p.name,p.address,p.note].join(' ').toLowerCase().includes($('filter').value.toLowerCase()))
- if(origin&&tab!==3)shown.sort((a,b)=>dist(a)-dist(b))
- $('random').disabled=!shown.length||tab===3
- $('cards').replaceChildren()
- $('count').textContent=(origin&&tab!==3?'Сначала ближайшие':'Места')+' · '+shown.length
- if(!shown.length)$('cards').textContent=tab===3?'Здесь появятся сообщения из бота.':'Пока пусто. Добавьте место или измените фильтры.'
- for(const p of shown){
- const emoji=esc((p.category||'').split(' ')[0]||'📌')
- if(!p.draft)L.marker(p,{title:esc(p.name),icon:L.divIcon({html:emoji,className:'pin',iconSize:[44,44]})}).addTo(pins).on('click',()=>detail(p))
- const a=document.createElement('article')
- a.innerHTML=(p.photo?'<img src="'+esc(p.photo)+'">':'<span class="tile">'+emoji+'</span>')+'<div><b>'+esc(p.name||'Уточнить адрес')+'</b><p>'+esc((p.address||p.note).slice(0,95))+'</p><small>'+esc(p.category)+' '+(origin&&!p.draft?' · '+Math.round(dist(p))+' м по прямой':'')+'</small></div>›'
- a.tabIndex=0;a.setAttribute('role','button')
- a.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();a.click()}}
- a.onclick=()=>p.draft?edit(p):detail(p);$('cards').append(a)
- }
-}
-async function load(first=false){
- db=await api('list');render()
- if(db.uid==='demo')$('brand').textContent='ЛОКАЛЬНАЯ КАРТА'
- if(first)fit()
-}
-function detail(p){
- const d=$('detail')
- const route='https://yandex.ru/maps/?rtext='+(origin?[origin.lat,origin.lng].join(','):'')+'~'+p.lat+','+p.lng+'&rtt='
- d.innerHTML='<header><small>'+esc(p.category)+' · '+(p.by===db.uid?'Добавлено мной':'Добавлено партнёром')+'</small><button id="close" aria-label="Закрыть">✕</button></header>'+
- (p.photo?'<img class="cover" src="'+esc(p.photo)+'">':'')+'<h2>'+esc(p.name)+'</h2><p>'+esc(p.address)+'</p><p>'+esc(p.note)+'</p>'+
- ['menu','source'].map((k,i)=>p[k]?'<a target="_blank" rel="noopener noreferrer" href="'+esc(p[k])+'">'+(i?'Источник':'Меню')+'</a> ':'').join('')+
- '<p>Маршрут в Яндекс Картах</p><div class="row"><select id="way"><option value="pd">Пешком</option><option value="auto">На машине</option><option value="mt">Транспорт</option></select><button class="green" id="go">Поехали ↗</button></div><div class="row scroll"><button id="like">'+(p.likes.includes(db.uid)?'♥ Хочу':'♡ Хочу')+'</button><button id="visit">'+(p.visited?'Вернуть':'Мы были')+'</button><button id="change">Изменить</button></div>'
- $('close').onclick=()=>d.close()
- $('go').onclick=()=>{const url=route+$('way').value;tg?.initData?tg.openLink(url):window.open(url,'_blank','noopener')}
- $('like').onclick=async()=>{await api('like',{id:p.id});d.close();await load()}
- $('visit').onclick=async()=>{await api('save',{...p,visited:!p.visited});d.close();await load()}
- $('change').onclick=()=>{d.close();edit(p)}
- d.showModal()
-}
-function place(ll){
- pos=L.latLng(ll);map.setView(pos,16)
- $('coords').textContent=pos.lat.toFixed(5)+', '+pos.lng.toFixed(5)
-}
-function edit(p={}){
- $('formTitle').textContent=p.id?'Изменить место':'Новое место'
- item=p;pos=null;$('form').reset()
- $('results').replaceChildren();$('error').textContent=$('coords').textContent=''
- $('title').value=p.name||'';$('kind').value=p.category||cats[0]
- for(const k of ['address','source','menu','note'])$(k).value=p[k]||''
- $('remove').hidden=!p.id
- if(p.lat!=null)place(p)
- $('edit').showModal()
- $('edit').scrollTop=0
-}
-$('address').oninput=()=>{pos=null;$('coords').textContent='';$('results').replaceChildren()}
-$('find').onclick=async()=>{
- const q=$('address').value||$('title').value
- if(!q)return
- $('results').textContent='Ищем…'
- try{
- const matches=await api('search',{q:[q,db.city].filter(Boolean).join(', ')})
- if(q!==($('address').value||$('title').value))return
- $('results').textContent=matches.length?'':'Не нашли. Укажите точку на карте.'
- for(const m of matches){
- const b=document.createElement('button');b.type='button';b.textContent=m.address
- b.onclick=()=>{place(m);$('address').value=m.address;$('results').replaceChildren()}
- $('results').append(b)
- if(matches.length===1)b.click()
- }
- }catch(e){$('results').textContent=e.message}
-}
-$('remove').onclick=async()=>{if(confirm('Удалить у обоих?')){await api('delete',{id:item.id});$('edit').close();await load()}}
-async function photo(file){
- if(!file)return item.photo||''
- const img=await createImageBitmap(file),c=document.createElement('canvas'),s=Math.min(1,850/Math.max(img.width,img.height))
- c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height)
- const data=c.toDataURL('image/jpeg',.72)
- if(data.length>600000)throw Error('Выберите фото поменьше')
- return data
-}
-$('form').onsubmit=async e=>{
- e.preventDefault()
- try{
- if(!pos)throw Error('Найдите адрес или укажите точку на карте')
- const name=$('title').value.trim()
- if(db.places.some(p=>!p.draft&&p.id!==item.id&&map.distance(p,pos)<60&&p.name.toLowerCase()===name.toLowerCase())&&!confirm('Такое место уже есть рядом. Добавить ещё раз?'))return
- await api('save',{...item,draft:false,name,lat:pos.lat,lng:pos.lng,category:$('kind').value,address:$('address').value,note:$('note').value,menu:$('menu').value,source:$('source').value,photo:await photo($('photo').files[0])})
- $('edit').close();tab=item.visited?2:0;listing=false;layout();map.setView(pos,16);$('category').value=$('filter').value='';await load()
- }catch(err){$('error').textContent=err.message}
-}
-function select(m){
- mode=m
- $('hint').hidden=!m
- layout()
- if(m==='place'&&pos)map.setView(pos,16)
-}
-$('pick').onclick=()=>{$('edit').close();select('place');$('map').scrollIntoView({block:'center'})}
-$('point').onclick=()=>select('from')
-$('cancel').onclick=()=>{if(mode==='place')$('edit').showModal();select('')}
-map.on('click',e=>{
- if(mode==='place'){place(e.latlng.wrap());select('');$('edit').showModal();return}
- else if(mode==='from'){origin=e.latlng.wrap();listing=true;render()}
- select('')
-})
-$('gps').onclick=()=>navigator.geolocation.getCurrentPosition(({coords:c})=>{origin=L.latLng(c.latitude,c.longitude);map.setView(origin,14);listing=true;render()},()=>toast('Выберите точку кнопкой «Отсюда»'),{timeout:10000})
-$('filter').oninput=$('category').onchange=render
-$('add').onclick=()=>{select('');edit()}
-$('random').onclick=()=>{
- if(!shown.length||tab===3)return toast('Выберите список с местами на карте')
- let options=shown.filter(p=>!skipped.has(p.id))
- if(!options.length){skipped.clear();options=shown}
- const p=options[Math.floor(Math.random()*options.length)];skipped.add(p.id);detail(p)
-}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()})
-load(true)
-</script></html>
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Куда сходить</title>
+    <link rel="stylesheet" href="/leaflet.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!--tg-->
+    <script src="/leaflet.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>
+          Куда сходить<svg aria-hidden="true" viewBox="0 0 36 36">
+            <path
+              d="M6 17C-1 6 12 1 17 12 24-1 37 4 31 16 28 22 21 29 18 32 14 28 9 22 6 17Z"
+              fill="currentColor"
+            />
+            <circle cx="18" cy="15" r="4" fill="#fffdf8" />
+          </svg>
+        </h1>
+        <button id="switch">Список</button>
+      </header>
+      <nav id="tabs" aria-label="Разделы"></nav>
+      <div class="search">
+        <label
+          ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" />
+          </svg>
+          <input type="search" aria-label="Поиск по местам" id="filter" placeholder="Найти место"
+        /></label>
+        <select id="category" aria-label="Категория"></select>
+      </div>
+      <div class="atlas">
+        <div id="map"></div>
+        <div id="hint" hidden>Нажмите на точку карты<button id="cancel">Отмена</button></div>
+        <div class="controls">
+          <button id="gps" aria-label="Моё местоположение" title="Моё местоположение"></button>
+          <button
+            id="point"
+            aria-label="Искать от точки на карте"
+            title="Искать от точки на карте"
+          ></button>
+        </div>
+      </div>
+      <section class="sheet">
+        <div class="heading">
+          <h2 id="count"></h2>
+          <button id="random">Выбрать за нас</button>
+        </div>
+        <div id="cards"></div>
+      </section>
+    </main>
+    <dialog id="detail" aria-label="Карточка места"></dialog>
+    <dialog id="edit" aria-labelledby="formTitle">
+      <form id="form">
+        <div class="row">
+          <h2 id="formTitle">Место</h2>
+          <button
+            type="button"
+            class="close"
+            aria-label="Закрыть"
+            onclick="this.closest('dialog').close()"
+          >
+            ✕
+          </button>
+        </div>
+        <label
+          >Название<input id="title" placeholder="Как называется место?" required maxlength="100"
+        /></label>
+        <label>Категория<select id="kind"></select></label>
+        <label for="address">Адрес</label>
+        <div class="row">
+          <input id="address" placeholder="Город, улица, дом" /><button type="button" id="find">
+            Найти
+          </button>
+        </div>
+        <div id="results"></div>
+        <small id="coords"></small>
+        <button type="button" id="pick">Указать на карте</button>
+        <label
+          >Заметка<textarea id="note" rows="2" placeholder="Что здесь хочется попробовать?"></textarea>
+        </label>
+        <label class="upload"
+          ><span id="fileName">Добавить фото</span><input id="photo" type="file" accept="image/*"
+        /></label>
+        <label>Источник<input id="source" placeholder="TikTok или сайт" type="url" /></label>
+        <label>Меню<input id="menu" placeholder="https://" type="url" /></label>
+        <footer>
+          <p id="error" role="alert"></p>
+          <div class="row">
+            <button id="remove" type="button">Удалить</button><button class="primary">Сохранить</button>
+          </div>
+        </footer>
+      </form>
+    </dialog>
+    <div id="toast" role="status"></div>
+    <script src="/client.js"></script>
+  </body>
+</html>
