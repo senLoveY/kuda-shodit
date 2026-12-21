@@ -124,10 +124,13 @@ def enrich(d,raw):
     except OSError: pass
     try: raw+=' '+(caption(link) or '')
     except Exception: pass
+    if env('VIDEO_IMPORT')=='1':
+        try: raw+=' '+media.tiktok(link)
+        except Exception: print('Ролик недоступен, использую описание',flush=True)
     try: info=extract(raw)
     except Exception: info={}
     try:
-        d.update(name=info.get('name') or d.get('name',''),address=info.get('address',''),note=raw.strip() or txt)
+        d.update(name=info.get('name') or d.get('name',''),address=info.get('address',''),note=(raw.strip() or txt)[:3000])
         with lock:
             sql("update places set data=? where id=? and json_extract(data,'$.draft')=1",json.dumps(d),d['id'])
     except Exception: pass

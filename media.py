@@ -45,3 +45,13 @@ def transcribe(path):
         _model=WhisperModel(os.getenv('WHISPER_MODEL','tiny'),device='cpu',compute_type='int8')
     parts,_=_model.transcribe(str(path),language='ru',beam_size=2,clip_timestamps='0,90')
     return ' '.join(s.text.strip() for s in parts)
+
+def tiktok(link):
+    if not re.fullmatch(r'https://(?:www\.|m\.|vm\.|vt\.)?tiktok\.com/[^\s]+',link):return ''
+    with slots,tempfile.TemporaryDirectory() as tmp:
+        path=Path(tmp)/'clip.mp4'
+        run([sys.executable,'-m','yt_dlp','--ignore-config','--no-playlist','--max-filesize','20M',
+             '--retries','1','--socket-timeout','10','--no-progress','-f','best[ext=mp4]',
+             '--match-filter','duration <= 180','-o',str(path),'--',link],70)
+        if path.is_file() and path.stat().st_size<=21_000_000:return video_text(path)
+        return ''
