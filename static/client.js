@@ -397,6 +397,17 @@ function detail(p) {
     icon(symbols[3]) +
     'Изменить</button></div>' +
     '<small>Маршрут в Яндекс Картах</small><div class="row"><select id="way" aria-label="Способ передвижения"><option value="pd">Пешком</option><option value="auto">На машине</option><option value="mt">Транспорт</option></select><button class="primary" id="go">Поехали ↗</button></div>'
+  if(p.visited){
+    const ratings=p.ratings||{}
+    const other=Object.keys(ratings).find(id=>id!==db.uid)
+    d.querySelector('.tools').insertAdjacentHTML('beforebegin','<div id="stars"><small>Моя оценка'+(other?' · Партнёр '+ratings[other]+'/5':'')+'</small><div></div></div>')
+    for(let i=1;i<=5;i++){
+      const b=document.createElement('button')
+      b.textContent=i<=ratings[db.uid]?'★':'☆';b.setAttribute('aria-label',i+' из 5')
+      b.onclick=async()=>{await api('rate',{id:p.id,score:i});await load();detail(db.places.find(x=>x.id===p.id))}
+      $('stars').lastChild.append(b)
+    }
+  }
   $('close').onclick = () => d.close()
   $('go').onclick = () => {
     const url = route + $('way').value

@@ -79,6 +79,7 @@ def save(p,uid):
     d['collection']=str(p.get('collection','')).strip()[:60]
     plan=p.get('plan','')
     d['plan']=datetime.strptime(plan,'%Y-%m-%dT%H:%M').isoformat(timespec='minutes') if plan else ''
+    d['ratings']=prior.get('ratings',{})
     d.update(id=pid,by=prior.get('by',uid),draft=draft,visited=bool(p.get('visited')),likes=prior.get('likes',[]))
     sql('insert into places values(?,?) on conflict(id) do update set data=excluded.data',pid,json.dumps(d))
     return d
@@ -174,6 +175,12 @@ class Handler(BaseHTTPRequestHandler):
             with lock:
                 if self.path=='/save': result=save(p,uid)
                 elif self.path=='/delete': result=sql('delete from places where id=?',p['id'])
+                elif self.path=='/rate':
+                    item=json.loads(sql('select data from places where id=?',p['id'])[0][0])
+                    score=int(p['score'])
+                    if not 1<=score<=5 or not item['visited']: raise ValueError('Оцените посещённое место от 1 до 5')
+                    item.setdefault('ratings',{})[uid]=score
+                    result=sql('update places set data=? where id=?',json.dumps(item),p['id'])
                 elif self.path=='/like':
                     item=json.loads(sql('select data from places where id=?',p['id'])[0][0])
                     likes=set(item['likes'])

@@ -851,3 +851,4 @@ header{gap:4px}
 #slide{touch-action:pan-y;user-select:none;padding:14px 0 24px}
 #slide h2,#outcome{margin:8px 0}
 #slide .cover{height:28dvh}
+#stars button{width:44px;font-size:28px;color:var(--red)}
