@@ -364,13 +364,13 @@ function detail(p) {
     esc(p.address) +
     '</p>' +
     (p.note ? '<p class="note">' + esc(p.note) + '</p>' : '') +
-    ['menu', 'source']
+    ['menu', 'source','credit']
       .map((k, i) =>
         p[k]
           ? '<a target="_blank" rel="noopener noreferrer" href="' +
             esc(p[k]) +
             '">' +
-            (i ? 'Источник' : 'Меню') +
+            ['Меню','Источник','Автор и лицензия фото'][i] +
             ' ↗</a>'
           : '',
       )
@@ -505,7 +505,7 @@ $('form').onsubmit = async (e) => {
       note: $('note').value,
       menu: $('menu').value,
       source: $('source').value,
-      photo: await photo($('photo').files[0]),
+      credit:$('photo').files.length?'':item.credit||'',photo: await photo($('photo').files[0]),
     })
     $('edit').close()
     tab = item.visited ? 2 : 0

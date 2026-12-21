@@ -63,8 +63,8 @@ def save(p,uid):
     old=sql('select data from places where id=?',pid)
     prior=json.loads(old[0][0]) if old else {}
     if p.get('id') and not old: raise ValueError('Место уже удалено')
-    d={k:str(p.get(k,'')).strip()[:n] for k,n in dict(name=100,address=350,category=40,note=3000,menu=1000,source=1500,photo=600000).items()}
-    for k in ('menu','source'):
+    d={k:str(p.get(k,'')).strip()[:n] for k,n in dict(name=100,address=350,category=40,note=3000,credit=1400,menu=1000,source=1500,photo=600000).items()}
+    for k in ('menu','source','credit'):
         if d[k] and (not d[k].startswith('https://') or not urlparse(d[k]).hostname):
             raise ValueError('Нужна ссылка https://')
     if d['photo'] and not re.fullmatch('data:image/jpeg;base64,[a-zA-Z0-9+/=]+',d['photo']):
