@@ -826,3 +826,11 @@ footer {
  @keyframes appear{from{opacity:.4;translate:0 6px}}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#grip{display:none}
+@media(max-width:760px){
+ #grip{display:flex;min-height:23px;width:100%;touch-action:none;cursor:grab}
+ #grip:before{content:'';width:42px;height:4px;background:var(--muted);opacity:.45;border-radius:4px}
+ .sheet .heading{margin-top:-5px}
+ .sheet .empty{padding-top:2px}
+ .sheet{z-index:4}
+}

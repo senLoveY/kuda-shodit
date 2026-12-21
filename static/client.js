@@ -86,6 +86,8 @@ $('photo').onchange = () => {
   $('fileName').textContent = $('photo').files[0]?.name || 'Добавить фото'
 }
 function layout() {
+  $('grip').hidden = tab===3
+  $('grip').setAttribute('aria-label',listing?'Свернуть список':'Развернуть список')
   main.classList.toggle('list', listing || tab === 3)
   main.classList.toggle('drafts', tab === 3)
   main.classList.toggle('picking', !!mode)
@@ -535,3 +537,23 @@ function feedback(type='light'){
 document.addEventListener('click',e=>{
  if(e.target.closest('button,article,.pin')) feedback(e.target.closest('.create,.primary')?'medium':'light')
 },true)
+const grip=$('grip')
+let dragY
+grip.onclick=()=>$('switch').click()
+grip.onpointerdown=e=>{dragY=e.clientY;grip.setPointerCapture(e.pointerId)}
+grip.onpointermove=e=>{
+ if(dragY==null)return
+ const delta=e.clientY-dragY
+ const offset=listing?Math.max(0,delta):Math.min(0,delta)
+ grip.parentNode.style.translate='0 '+offset+'px'
+}
+function stopDrag(e){
+ grip.parentNode.style.translate=''
+ if(e.type==='pointerup' && Math.abs(e.clientY-dragY)>24){
+  grip.onclick=null
+  if(listing===(e.clientY>dragY))$('switch').click()
+  setTimeout(()=>grip.onclick=()=>$('switch').click(),100)
+ }
+ dragY=null
+}
+grip.onpointerup=grip.onpointercancel=stopDrag
