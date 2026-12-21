@@ -1,4 +1,5 @@
 from datetime import datetime
+import media
 import importing
 import os, json, sqlite3, time, threading, hmac, re, secrets, math
 from pathlib import Path
@@ -149,6 +150,12 @@ def receive(msg):
     if uid not in IDS: return
     txt=msg.get('text',msg.get('caption','')).strip()
     reply='Пришлите название и адрес или ссылку на TikTok.'
+    if msg.get('photo'):
+        try:
+            text=media.telegram(msg['photo'][-1],tg,TOKEN)
+            if text:txt=(txt+' '+text).strip()
+            elif not txt:reply='Не видно текста. Пришлите адрес сообщением.'
+        except Exception:reply='Не удалось прочитать изображение. Пришлите текст или адрес.'
     if len(importing.links(txt))>1:
         try:
             result=batch(txt,uid)
