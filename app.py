@@ -27,6 +27,7 @@ def sql(q,*params):
         return db.execute(q,params).fetchall()
 sql('create table if not exists places(id text primary key, data text)')
 sql('create table if not exists cache(q text primary key, data text)')
+sql('create table if not exists memories(id text primary key, place text, data text)')
 def user(raw):
     if not TOKEN: return 'demo'
     fields=dict(parse_qsl(raw,keep_blank_values=True))
@@ -174,7 +175,23 @@ class Handler(BaseHTTPRequestHandler):
             if self.path=='/search': return self.send(search(p['q']))
             with lock:
                 if self.path=='/save': result=save(p,uid)
-                elif self.path=='/delete': result=sql('delete from places where id=?',p['id'])
+                elif self.path=='/delete':
+                    result=sql('delete from places where id=?',p['id'])
+                    sql('delete from memories where place=?',p['id'])
+                elif self.path=='/memories':
+                    result=[json.loads(r[0]) for r in sql('select data from memories where place=? order by rowid desc',p['id'])]
+                elif self.path=='/memory':
+                    if not sql("select 1 from places where id=? and json_extract(data,'$.visited')=1",p['id']):
+                        raise ValueError('Сначала отметьте посещение')
+                    image=p.get('photo','')
+                    if image and (len(image)>600000 or not re.fullmatch('data:image/jpeg;base64,[a-zA-Z0-9+/=]+',image)):
+                        raise ValueError('Проверьте фото')
+                    note=str(p.get('note','')).strip()[:1000]
+                    if not note and not image: raise ValueError('Добавьте фото или текст')
+                    entry=dict(id=secrets.token_hex(12),by=uid,date=datetime.strptime(p['date'],'%Y-%m-%d').date().isoformat(),note=note,photo=image)
+                    result=sql('insert into memories values(?,?,?)',entry['id'],p['id'],json.dumps(entry))
+                elif self.path=='/forget':
+                    result=sql("delete from memories where id=? and json_extract(data,'$.by')=?",p['id'],uid)
                 elif self.path=='/rate':
                     item=json.loads(sql('select data from places where id=?',p['id'])[0][0])
                     score=int(p['score'])

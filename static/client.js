@@ -398,6 +398,8 @@ function detail(p) {
     'Изменить</button></div>' +
     '<small>Маршрут в Яндекс Картах</small><div class="row"><select id="way" aria-label="Способ передвижения"><option value="pd">Пешком</option><option value="auto">На машине</option><option value="mt">Транспорт</option></select><button class="primary" id="go">Поехали ↗</button></div>'
   if(p.visited){
+    d.querySelector('.tools').insertAdjacentHTML('beforebegin','<button class="choice" id="memories">Воспоминания и фото ↗</button>')
+    $('memories').onclick=()=>album(p)
     const ratings=p.ratings||{}
     const other=Object.keys(ratings).find(id=>id!==db.uid)
     d.querySelector('.tools').insertAdjacentHTML('beforebegin','<div id="stars"><small>Моя оценка'+(other?' · Партнёр '+ratings[other]+'/5':'')+'</small><div></div></div>')
@@ -483,7 +485,7 @@ $('find').onclick = async () => {
   }
 }
 $('remove').onclick = async () => {
-  if (confirm('Удалить у обоих?')) {
+  if (confirm('Удалить место и все воспоминания у обоих?')) {
     await api('delete', { id: item.id })
     $('edit').close()
     await load()
@@ -699,4 +701,31 @@ $('calendar').onclick=()=>{
    d.append(b)
  })
  d.showModal()
+}
+async function album(p){
+ const d=$('album')
+ $('memory').reset();$('albumError').textContent=''
+ const now=new Date()
+ $('day').value=new Date(+now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
+ $('entries').replaceChildren()
+ d.showModal()
+ $('memory').onsubmit=async e=>{
+   e.preventDefault()
+   try{
+    const file=$('snapshot').files[0]
+    await api('memory',{id:p.id,date:$('day').value,note:$('story').value,photo:file?await photo(file):''})
+    await album(p)
+   }catch(error){$('albumError').textContent=error.message}
+ }
+ const entries=await api('memories',{id:p.id})
+ for(const entry of entries.sort((a,b)=>b.date.localeCompare(a.date))){
+   const section=document.createElement('section')
+   section.innerHTML='<hr><small>'+esc(entry.date)+' · '+(entry.by===db.uid?'Я':'Партнёр')+'</small><p>'+esc(entry.note)+'</p>'+(entry.photo?'<img class="cover" alt="" src="'+esc(entry.photo)+'">':'')
+   if(entry.by===db.uid){
+     const del=document.createElement('button');del.textContent='Удалить запись'
+     del.onclick=async()=>{if(confirm('Удалить запись?')){await api('forget',{id:entry.id});section.remove()}}
+     section.append(del)
+   }
+   $('entries').append(section)
+ }
 }
