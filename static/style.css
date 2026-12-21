@@ -809,3 +809,14 @@ footer {
 }
 .pin .portrait {width:46px;height:46px;object-fit:cover;border:3px solid var(--paper);border-radius:50%}
 .pin.selected .portrait {border-color:var(--red);scale:1.15}
+@media(prefers-color-scheme:dark) {
+ :root {color-scheme:dark;--paper:#151e2b;--ink:#f3f1e8;--line:#364355;--muted:#a9bacd;--red:#f76046}
+ #map .leaflet-tile-pane {filter:invert(1) hue-rotate(176deg) brightness(.78) saturate(.72)}
+ #map,.atlas,dialog input,dialog select,textarea,main .search,main.list .search,dialog .close,#map .leaflet-control-zoom a,article:hover{background:#202d40}
+ .primary,.controls #gps,.empty button#emptyAction {background:#354a66;color:white}
+ #tabs .on,#random,#find,#cancel,#pick,dialog a,.tools .liked{color:#ff927d}
+ article small,.tile{color:color-mix(in srgb,var(--tone) 40%,white)}
+ #toast{color:#172e50}
+ #error{color:#ffa392}
+ dialog input,dialog select,textarea{border-color:var(--line)}
+}
