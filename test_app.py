@@ -199,3 +199,73 @@ class PairAPI(unittest.TestCase):
             app.importing.address("Минск, улица Фрунзе, дом 2."), "улица Фрунзе, дом 2"
         )
         self.assertEqual(app.importing.address("рядом с парком"), "")
+
+
+class TelegramFlow(unittest.TestCase):
+    def test_only_partner_notified(self):
+        with patch.object(app, "IDS", {"12", "23"}), patch.object(app, "tg") as tg:
+            app.notify_added("12", "Сад")
+            tg.assert_called_once()
+            self.assertEqual(tg.call_args.kwargs["chat_id"], "23")
+            self.assertIn("Сад", tg.call_args.kwargs["text"])
+
+    def test_unknown_user_and_group_are_ignored(self):
+        with patch.object(app, "IDS", {"12", "23"}), patch.object(app, "tg") as tg:
+            for uid, kind in [(99, "private"), (12, "group")]:
+                app.receive({"from": {"id": uid}, "chat": {"type": kind}, "text": "/start"})
+            tg.assert_not_called()
+
+    def test_question_returns_suggestions_without_draft(self):
+        with (
+            patch.object(app, "IDS", {"12", "23"}),
+            patch.object(app, "tg") as tg,
+            patch.object(app, "add_draft") as drafts,
+            patch.object(
+                app,
+                "recommend",
+                return_value={"ai": False, "picks": [{"name": "Сад", "reason": "Тихо"}]},
+            ),
+        ):
+            app.receive({"from": {"id": 12}, "chat": {"type": "private"}, "text": "Куда сходить?"})
+            self.assertIn("Сад", tg.call_args.kwargs["text"])
+            drafts.assert_not_called()
+
+    def test_video_fallback(self):
+        with (
+            patch.object(app, "IDS", {"12", "23"}),
+            patch.object(app, "tg"),
+            patch.object(app.media, "telegram", side_effect=TimeoutError),
+            patch.object(app, "add_draft", return_value={"id": "test"}) as drafts,
+            patch.object(app, "enrich"),
+        ):
+            app.receive(
+                {
+                    "from": {"id": 23},
+                    "chat": {"type": "private"},
+                    "video": {"file_id": "x"},
+                    "caption": "Сад",
+                }
+            )
+            drafts.assert_called_once_with("", "Сад", "23")
+
+    def test_brave_menu(self):
+        def fake(url, headers):
+            self.assertEqual(headers["X-Subscription-Token"], "demo")
+            return {
+                "web": {
+                    "results": [
+                        {
+                            "title": "Меню кафе",
+                            "url": "https://example.org/menu",
+                            "description": "10:00–18:00. Средний чек 35 BYN",
+                        },
+                        {"title": "Меню", "url": "http://example.org/menu", "description": "нет"},
+                    ]
+                }
+            }
+
+        with patch.dict(os.environ, BRAVE_API_KEY="demo"):
+            results = app.discover.search_web("Кафе", "Минск", fake)
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0]["menu"], "https://example.org/menu")
+            self.assertEqual(results[0]["price"], "35")
