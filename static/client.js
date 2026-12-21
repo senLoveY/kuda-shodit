@@ -729,3 +729,12 @@ async function album(p){
    $('entries').append(section)
  }
 }
+$('source').onchange=async()=>{
+ const link=$('source').value
+ if(!link||!link.includes('yandex.'))return
+ const point=await api('yandex',{link})
+ if($('source').value!==link||point.lat==null)return
+ place(point)
+ if(!$('title').value)$('title').value=point.name
+ $('error').textContent='Координаты из ссылки. Проверьте точку перед сохранением.'
+}

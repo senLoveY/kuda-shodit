@@ -38,3 +38,8 @@ class Tests(unittest.TestCase):
                 fields['hash']=hmac.digest(key,data.encode(),'sha256').hex()
                 self.assertEqual(app.user(urlencode(fields)),expected)
                 self.assertIsNone(app.user(urlencode(fields)+'x'))
+
+    def test_map_link(self):
+        point=app.importing.yandex('https://yandex.ru/maps/157/minsk/?ll=20,50&pt=27.55,53.91')
+        self.assertEqual((point['lat'],point['lng']),(53.91,27.55))
+        self.assertFalse(app.importing.yandex('https://example.org/maps/?ll=21,51'))

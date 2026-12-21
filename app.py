@@ -1,4 +1,5 @@
 from datetime import datetime
+import importing
 import os, json, sqlite3, time, threading, hmac, re, secrets, math
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -72,7 +73,7 @@ def save(p,uid):
     if d['photo'] and not re.fullmatch('data:image/jpeg;base64,[a-zA-Z0-9+/=]+',d['photo']):
         raise ValueError('Проверьте фото')
     draft=bool(p.get('draft'))
-    if not draft:
+    if not draft or (p.get('lat') is not None and p.get('lng') is not None):
         if not d['name'] or p.get('lat') is None or p.get('lng') is None: raise ValueError('Укажите название и точку')
         for k,m in [('lat',90),('lng',180)]:
             if not abs(float(p[k]))<=m: raise ValueError('Проверьте координаты')
@@ -120,12 +121,14 @@ def receive(msg):
         raw=txt.replace(link,'') if link else txt
         with lock:
             d=save(dict(draft=True,note=txt,source=link),uid)
+        try: d.update(importing.yandex(link))
+        except OSError: pass
         try: raw+=' '+(caption(link) or '')
         except Exception: pass
         try: info=extract(raw)
         except Exception: info={}
         try:
-            d.update(name=info.get('name',''),address=info.get('address',''),note=raw.strip() or txt)
+            d.update(name=info.get('name') or d.get('name',''),address=info.get('address',''),note=raw.strip() or txt)
             with lock:
                 sql("update places set data=? where id=? and json_extract(data,'$.draft')=1",json.dumps(d),d['id'])
         except Exception: pass
@@ -178,6 +181,7 @@ class Handler(BaseHTTPRequestHandler):
             n=int(self.headers.get('Content-Length',0))
             if not 0<n<800000: return self.send({},413)
             p=json.loads(self.rfile.read(n))
+            if self.path=='/yandex':return self.send(importing.yandex(p['link']))
             if self.path=='/search': return self.send(search(p['q']))
             with lock:
                 if self.path=='/save':
