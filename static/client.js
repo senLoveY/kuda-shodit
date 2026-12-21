@@ -440,7 +440,7 @@ function place(ll) {
 function edit(p = {}) {
   $('formTitle').textContent = p.id ? 'Изменить место' : 'Новое место'
   $('fileName').textContent = p.photo ? 'Заменить фото' : 'Добавить фото'
-  item = p
+  $('found').replaceChildren();item={...p}
   pos = null
   $('form').reset()
   $('results').replaceChildren()
@@ -750,4 +750,21 @@ $('import').onclick=async()=>{
  $('extra').close();$('shelf').value='';$('tabs').lastChild.click();await load()
  toast('Добавлено: '+result.saved+' · уже было: '+result.skipped)
  }catch(e){$('batchStatus').textContent=e.message}
+}
+$('lookup').onclick=async()=>{
+ const name=$('title').value.trim(),target=item
+ if(!name)return $('found').textContent='Сначала введите название'
+ $('found').textContent='Ищем…'
+ try{
+ const info=await api('discover',{name})
+ if(target!==item||name!==$('title').value.trim())return
+ $('found').textContent=''
+ if(info.photo){
+   const b=document.createElement('button');b.type='button';b.className='choice'
+   b.innerHTML='<img class="tile" alt="" src="'+esc(info.photo)+'">Использовать фото'
+   b.onclick=()=>{item.photo=info.photo;item.credit=info.credit;$('photo').value='';$('fileName').textContent='Фото выбрано';b.remove()}
+   $('found').append(b)
+ }
+ if(!$('found').childNodes.length)$('found').textContent='Совпадений нет. Заполните вручную.'
+ }catch(err){$('found').textContent=err.message}
 }

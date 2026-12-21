@@ -1,5 +1,6 @@
 from datetime import datetime
 import media
+import discover
 import importing
 import os, json, sqlite3, time, threading, hmac, re, secrets, math
 from pathlib import Path
@@ -230,6 +231,8 @@ class Handler(BaseHTTPRequestHandler):
             p=json.loads(self.rfile.read(n))
             if self.path=='/yandex':return self.send(importing.yandex(p['link']))
             if self.path=='/import':return self.send(batch(p['text'],uid))
+            if self.path=='/discover':
+                return self.send(discover.lookup(str(p['name'])[:100],env('CITY','Минск'),request))
             if self.path=='/search': return self.send(search(p['q']))
             with lock:
                 if self.path=='/save':
