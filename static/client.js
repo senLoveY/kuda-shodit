@@ -240,7 +240,7 @@ function render() {
         L.marker(p, {
           title: p.name,
           icon: L.divIcon({
-            html: '<span style="--tone:' + tone + '">' + symbol + '</span>',
+            html: p.photo ? '<img class="portrait" src="'+esc(p.photo)+'" alt="">' : '<span style="--tone:' + tone + '">' + symbol + '</span>',
             className: 'pin',
             iconSize: [44, 44],
             iconAnchor: [22, 47],
