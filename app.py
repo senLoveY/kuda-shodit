@@ -1,3 +1,4 @@
+from datetime import datetime
 import os, json, sqlite3, time, threading, hmac, re, secrets, math
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -76,6 +77,8 @@ def save(p,uid):
             if not abs(float(p[k]))<=m: raise ValueError('Проверьте координаты')
             d[k]=float(p[k])
     d['collection']=str(p.get('collection','')).strip()[:60]
+    plan=p.get('plan','')
+    d['plan']=datetime.strptime(plan,'%Y-%m-%dT%H:%M').isoformat(timespec='minutes') if plan else ''
     d.update(id=pid,by=prior.get('by',uid),draft=draft,visited=bool(p.get('visited')),likes=prior.get('likes',[]))
     sql('insert into places values(?,?) on conflict(id) do update set data=excluded.data',pid,json.dumps(d))
     return d

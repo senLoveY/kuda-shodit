@@ -371,6 +371,7 @@ function detail(p) {
     '</h2><p class="address">' +
     esc(p.address)+(p.collection?'<br>Коллекция · '+esc(p.collection):'') +
     '</p>' +
+    (p.plan&&!p.visited?'<p class="note">Встреча · '+when(p.plan)+'</p>':'')+
     (p.note ? '<p class="note">' + esc(p.note) + '</p>' : '') +
     ['menu', 'source','credit']
       .map((k, i) =>
@@ -435,6 +436,7 @@ function edit(p = {}) {
   $('kind').value = p.category || cats[0]
   for (const k of ['address', 'source', 'menu', 'note']) $(k).value = p[k] || ''
   $('remove').hidden = !p.id
+  $('plan').value=p.plan||''
   $('collection').value=p.collection||''
   if (p.lat != null) place(p)
   $('edit').showModal()
@@ -506,7 +508,7 @@ $('form').onsubmit = async (e) => {
       return
     await api('save', {
       ...item,
-      draft: false, collection:$('collection').value,
+      draft: false, plan:$('plan').value,collection:$('collection').value,
       name,
       lat: pos.lat,
       lng: pos.lng,
@@ -671,3 +673,19 @@ $('swipe').onclick=()=>{
  next()
 }
 $('shelf').onchange=()=>{$('extra').close();tab=0;listing=false;render();fit()}
+function when(value){return new Date(value).toLocaleString('ru-RU',{dateStyle:'medium',timeStyle:'short'})}
+$('calendar').onclick=()=>{
+ $('extra').close()
+ const d=$('detail')
+ d.innerHTML='<div class="row"><h2>Планы</h2><button class="close">✕</button></div>'
+ d.querySelector('button').onclick=()=>d.close()
+ const plans=db.places.filter(p=>p.plan&&!p.draft&&!p.visited).sort((a,b)=>a.plan.localeCompare(b.plan))
+ if(!plans.length)d.insertAdjacentHTML('beforeend','<p class="note">Задайте дату в поле «Когда пойдём» при редактировании места.</p>')
+ plans.forEach(p=>{
+   const b=document.createElement('button')
+   b.className='choice';b.textContent=when(p.plan)+' · '+p.name
+   b.onclick=()=>{d.close();detail(p)}
+   d.append(b)
+ })
+ d.showModal()
+}
