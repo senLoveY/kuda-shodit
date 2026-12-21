@@ -63,7 +63,10 @@
       <label>Что хочется?<textarea id="query" placeholder="Например, прогулка у воды"></textarea></label>
       <label>Бюджет на двоих, BYN<input type="number" min="0" id="budget" placeholder="Любой"></label>
       <small>При заданном бюджете учитываем только известные цены.</small>
-      <button class="choice" id="ask">Подобрать места</button><section id="answers"></section></dialog>
+      <button class="choice" id="ask">Подобрать места</button>
+<details><summary>Составить прогулку по времени</summary><div class="row"><label>Начало<input type="time" value="18:00" id="start"></label><label>Часов<input id="duration" type="number" min="1" max="12" value="3"></label></div>
+<small>Из всех непосещённых мест с учётом бюджета и выбранной точки. Пожелания выше относятся к подборке.</small>
+<button class="choice" id="route">Собрать маршрут</button></details><section id="answers"></section></dialog>
     <dialog id="deck" aria-label="Выбрать вдвоём"></dialog><dialog id="draw" aria-label="Выбираем место"><small>Сегодня идём в…</small><h2></h2><button class="choice">Отмена</button></dialog>
     <dialog id="detail" aria-label="Карточка места"></dialog>
     <dialog id="edit" aria-labelledby="formTitle">

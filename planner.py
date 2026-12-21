@@ -42,3 +42,41 @@ def recommend(places,query,budget,request,key):
         except Exception:selected=[]
     result=selected or [dict(p,reason='Хотите оба' if p['both'] else p['category']) for p in pool[:3]]
     return dict(picks=result,ai=bool(selected),budget=cents)
+
+def distance(a,b):
+    lat=math.radians((a['lat']+b['lat'])/2)
+    return math.hypot(a['lat']-b['lat'],(a['lng']-b['lng'])*math.cos(lat))*111200
+
+def itinerary(places,params):
+    limit=params.get('budget')
+    budget=None if limit in ('',None) else round(float(limit)*100)
+    pool=candidates(places,budget)
+    start=int(params.get('start',1080))
+    duration=max(30,min(720,int(params.get('duration',180))))
+    origin=params.get('origin')
+    if origin:pool.sort(key=lambda p:distance(p,origin))
+    routes=[]
+    for first in pool[:80]:
+        available=pool.copy()
+        now=start
+        paid=0
+        stops=[]
+        p=first
+        while len(stops)<3:
+            prev=stops[-1] if stops else origin
+            walk=math.ceil(distance(prev,p)*1.3/75) if prev else 0
+            stay=60 if 'Еда' in p['category'] else 40
+            if now+walk+stay>start+duration:break
+            now+=walk
+            stops.append(dict(p,at=now,walk=walk,stay=stay))
+            now+=stay
+            paid+=p['cost'] or 0
+            available.remove(p)
+            valid=[v for v in available if budget is None or paid+v['cost']<=budget]
+            if not valid:break
+            p=min(valid,key=lambda v:distance(stops[-1],v)+(500 if v['category'] in [s['category'] for s in stops] else 0))
+        if stops:
+            score=len(stops)*100+len(set(s['category'] for s in stops))*10-sum(s['walk'] for s in stops)
+            routes.append((score,dict(stops=stops,cost=paid,unknown=any(s['cost'] is None for s in stops),end=now)))
+    routes.sort(key=lambda r:r[0],reverse=True)
+    return routes[int(params.get('variant',0))%len(routes)][1] if routes else {}

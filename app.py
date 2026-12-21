@@ -245,6 +245,9 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<n<800000: return self.send({},413)
             p=json.loads(self.rfile.read(n))
             if self.path=='/yandex':return self.send(importing.yandex(p['link']))
+            if self.path=='/itinerary':
+                places=[json.loads(row[0]) for row in sql('select data from places')]
+                return self.send(planner.itinerary(places,p))
             if self.path=='/recommend':return self.send(recommend(p))
             if self.path=='/import':return self.send(batch(p['text'],uid))
             if self.path=='/discover':

@@ -794,3 +794,21 @@ $('ask').onclick=async()=>{
  }
  }catch(e){out.textContent=e.message}finally{$('ask').disabled=false}
 }
+let variant=0
+$('route').onclick=async()=>{
+ const [hour,min]=$('start').value.split(':').map(Number)
+ const time=t=>[Math.floor(t/60)%24,t%60].map(n=>String(n).padStart(2,'0')).join(':')
+ const out=$('answers')
+ if(!Number.isFinite(min))return out.textContent='Укажите время начала'
+ const data=await api('itinerary',{budget:$('budget').value,start:hour*60+min,duration:Math.round(60*Number($('duration').value)),origin,variant:variant++})
+ if(!data.stops)return out.textContent='Нет подходящих остановок. Увеличьте время или бюджет.'
+ out.innerHTML=data.stops.map(s=>'<p class="note">'+(s.walk?'Пешком около '+s.walk+' мин<br>':'')+time(s.at)+' · '+esc(s.name)+' ('+s.stay+' мин)</p>').join('')+
+ '<p>До '+time(data.end)+' · '+(data.unknown?'Не все цены известны':data.cost/100+' BYN на двоих')+'</p><small>Переходы оценены по расстоянию. Проверьте часы работы и путь в Картах.</small>'
+ const b=document.createElement('button');b.className='choice';b.textContent='Маршрут в Яндекс Картах ↗'
+ const points=data.stops.map(s=>s.lat+','+s.lng)
+ if(origin)points.unshift(origin.lat+','+origin.lng)
+ else if(points.length===1)points.unshift('')
+ const url='https://yandex.ru/maps/?rtt=pd&rtext='+points.join('~')
+ b.onclick=()=>tg?.initData?tg.openLink(url):window.open(url,'_blank','noopener')
+ out.append(b);$('route').textContent='Другой вариант'
+}
