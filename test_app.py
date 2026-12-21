@@ -66,3 +66,61 @@ class Tests(unittest.TestCase):
         self.assertEqual(len(route['stops']),2)
         self.assertLessEqual(route['end'],1200)
         self.assertEqual(route['cost'],4000)
+
+class PairAPI(unittest.TestCase):
+    def setUp(self):
+        import threading
+        self.temp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        server=app.ThreadingHTTPServer(('127.0.0.1',0),app.Handler)
+        config=patch.multiple(app,DB=str(Path(self.temp.name)/'pair.db'),PORT=server.server_port,TOKEN='',KEY='')
+        config.start()
+        self.addCleanup(config.stop)
+        app.sql('create table places(id text primary key, data text)')
+        app.sql('create table memories(id text primary key, place text, data text)')
+        quiet=patch.object(app.Handler,'log_message',lambda *_:None)
+        quiet.start()
+        self.addCleanup(quiet.stop)
+        threading.Thread(target=server.serve_forever,args=(.01,),daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+    def call(self,path,data=None,user='demo'):
+        return app.request('http://127.0.0.1:'+str(app.PORT)+'/'+path,data or {},{'X-Demo':user})
+
+    def test_pair(self):
+        place=self.call('save',dict(name='Сад',category='🌿 Прогулки',lat=53,lng=27,collection='Лето',plan='2027-01-02T18:00',price='8'))
+        ref=dict(id=place['id'])
+        self.assertFalse(self.call('like',ref)['match'])
+        self.assertEqual(self.call('list',{},'second')['places'][0]['likes'],[])
+        self.assertTrue(self.call('like',dict(ref,want=True),'second')['match'])
+        self.assertTrue(self.call('like',dict(ref,want=True),'second')['match'])
+        self.assertTrue(self.call('recommend',dict(budget='16'))['picks'][0]['both'])
+        self.assertEqual(self.call('itinerary',dict(duration=60))['cost'],1600)
+        self.call('save',dict(place,visited=True))
+        self.call('rate',dict(ref,score=5))
+        self.call('rate',dict(ref,score=4),'second')
+        row=self.call('list')['places'][0]
+        self.assertEqual(row['ratings'],dict(demo=5,second=4))
+        self.assertEqual(row['plan'],place['plan'])
+        self.assertEqual(row['collection'],'Лето')
+        self.call('memory',dict(ref,date='2027-01-02',note='Вечер'))
+        entry=self.call('memories',ref,'second')[0]
+        self.call('forget',{'id':entry['id']},'second')
+        self.assertEqual(len(self.call('memories',ref)),1)
+        self.call('delete',ref)
+        self.assertFalse(self.call('memories',ref))
+
+    def test_batch(self):
+        with patch.object(app,'enrich',return_value=None),patch.object(app.time,'sleep',return_value=None):
+            text='https://example.org/a\nhttps://example.org/b'
+            self.assertEqual(self.call('import',dict(text=text))['saved'],2)
+            self.assertEqual(self.call('import',dict(text=text))['skipped'],2)
+            self.assertTrue(all(p['draft'] for p in self.call('list')['places']))
+
+    def test_model_only_selects_saved_places(self):
+        place=self.call('save',dict(name='Сад',lat=53,lng=27))
+        content=json.dumps({'picks':[dict(id='unknown',reason='нет'),dict(id=place['id'],reason='парк')]})
+        result=app.planner.recommend([place],'парк','',lambda *args:{'choices':[{'message':{'content':content}}]},'test')
+        self.assertTrue(result['ai'])
+        self.assertEqual([x['id'] for x in result['picks']],[place['id']])

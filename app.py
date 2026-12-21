@@ -43,7 +43,7 @@ def user(raw):
     if uid in IDS and -30<time.time()-int(fields['auth_date'])<86400: return uid
 
 def request(url,data=None,headers=None,timeout=14):
-    req=Request(url,json.dumps(data).encode() if data else None,
+    req=Request(url,json.dumps(data).encode() if data is not None else None,
         {'User-Agent':'KudaShoditPair/1.0 '+URL,'Content-Type':'application/json',**(headers or {})})
     with urlopen(req,timeout=timeout) as r: return json.load(r)
 
@@ -147,10 +147,10 @@ def batch(text,uid):
     if not links or len(links)>100:raise ValueError('Нужно от 1 до 100 ссылок HTTPS')
     drafts=[d for link in links if (d:=add_draft(link,link,uid))]
     def run():
-        for d in drafts:
+        for index,d in enumerate(drafts):
             try: enrich(d,'')
             except Exception: pass
-            time.sleep(2)
+            if index+1<len(drafts):time.sleep(2)
     if drafts:threading.Thread(target=run,daemon=True).start()
     return {'saved':len(drafts),'skipped':len(links)-len(drafts)}
 
