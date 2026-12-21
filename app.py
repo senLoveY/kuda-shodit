@@ -75,6 +75,7 @@ def save(p,uid):
         for k,m in [('lat',90),('lng',180)]:
             if not abs(float(p[k]))<=m: raise ValueError('Проверьте координаты')
             d[k]=float(p[k])
+    d['collection']=str(p.get('collection','')).strip()[:60]
     d.update(id=pid,by=prior.get('by',uid),draft=draft,visited=bool(p.get('visited')),likes=prior.get('likes',[]))
     sql('insert into places values(?,?) on conflict(id) do update set data=excluded.data',pid,json.dumps(d))
     return d

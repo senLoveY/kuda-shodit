@@ -223,9 +223,14 @@ function render() {
       $('category').value=on?'':c;$('category').onchange()
     })
   }
+  const names=[...new Set(db.places.map(p=>p.collection).filter(Boolean))]
+  const shelf=$('shelf'),old=shelf.value
+  $('known').replaceChildren(...names.map(n=>new Option(n,n)))
+  shelf.replaceChildren(new Option('Все коллекции',''),...names.map(n=>new Option(n,n)))
+  if(names.includes(old))shelf.value=old
   shown = db.places.filter(
     (p) =>
-      (tab === 3
+      (!shelf.value||p.collection===shelf.value) && (tab === 3
         ? p.draft
         : !p.draft && (tab === 2 ? p.visited : !p.visited && (tab === 0 || p.likes.length === 2))) &&
       (!$('category').value || p.category === $('category').value) &&
@@ -239,7 +244,7 @@ function render() {
   $('count').innerHTML = title + '<span>' + shown.length + '</span>'
   $('count').parentElement.hidden = !shown.length
   if (!shown.length) {
-    const filtered = $('category').value || $('filter').value
+    const filtered = shelf.value||$('category').value || $('filter').value
     const [heading, body, action] = filtered
       ? ['Ничего не нашли', 'Попробуйте другое название или категорию.', 'Сбросить поиск']
       : [
@@ -271,6 +276,7 @@ function render() {
       '</button></div><img src="/cafe.svg" alt=""></div>'
     $('emptyAction').onclick = () => {
       if (filtered) {
+        shelf.value=''
         $('category').value = $('filter').value = ''
         render()
         fit()
@@ -363,7 +369,7 @@ function detail(p) {
     '<h2>' +
     esc(p.name) +
     '</h2><p class="address">' +
-    esc(p.address) +
+    esc(p.address)+(p.collection?'<br>Коллекция · '+esc(p.collection):'') +
     '</p>' +
     (p.note ? '<p class="note">' + esc(p.note) + '</p>' : '') +
     ['menu', 'source','credit']
@@ -429,6 +435,7 @@ function edit(p = {}) {
   $('kind').value = p.category || cats[0]
   for (const k of ['address', 'source', 'menu', 'note']) $(k).value = p[k] || ''
   $('remove').hidden = !p.id
+  $('collection').value=p.collection||''
   if (p.lat != null) place(p)
   $('edit').showModal()
   $('edit').scrollTop = 0
@@ -499,7 +506,7 @@ $('form').onsubmit = async (e) => {
       return
     await api('save', {
       ...item,
-      draft: false,
+      draft: false, collection:$('collection').value,
       name,
       lat: pos.lat,
       lng: pos.lng,
@@ -511,6 +518,7 @@ $('form').onsubmit = async (e) => {
       credit:$('photo').files.length?'':item.credit||'',photo: await photo($('photo').files[0]),
     })
     $('edit').close()
+    $('shelf').value=''
     tab = item.visited ? 2 : 0
     listing = false
     layout()
@@ -662,3 +670,4 @@ $('swipe').onclick=()=>{
  }
  next()
 }
+$('shelf').onchange=()=>{$('extra').close();tab=0;listing=false;render();fit()}
