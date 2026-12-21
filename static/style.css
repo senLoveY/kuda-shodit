@@ -847,3 +847,7 @@ main:is(.picking,.drafts) #chips{display:none}
 #more{margin-left:auto;min-width:40px;letter-spacing:1px}
 header{gap:4px}
 @media(max-width:365px){h1{font-size:21px}#switch svg{display:none}}
+#deck{overflow-x:hidden}
+#slide{touch-action:pan-y;user-select:none;padding:14px 0 24px}
+#slide h2,#outcome{margin:8px 0}
+#slide .cover{height:28dvh}

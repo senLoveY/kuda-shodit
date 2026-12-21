@@ -623,3 +623,42 @@ $('profile').onclick=()=>{
  sessionStorage.setItem('profile',db.uid==='demo'?'second':'demo')
  $('extra').close();load()
 }
+$('swipe').onclick=()=>{
+ const queue=db.places.filter(p=>!p.visited&&!p.draft&&!p.likes.includes(db.uid))
+ const deck=$('deck')
+ $('extra').close()
+ deck.showModal()
+ function next(){
+  const p=queue.shift()
+  deck.innerHTML='<div class="row"><h2>Выбор вдвоём</h2><button class="close">✕</button></div>'
+  deck.querySelector('.close').onclick=()=>deck.close()
+  if(!p){
+    deck.insertAdjacentHTML('beforeend','<p class="note">Места закончились. Совпадения ждут в разделе «Хотим оба».</p>')
+    return
+  }
+  deck.insertAdjacentHTML('beforeend','<div id="slide"><img class="cover" draggable="false" alt="" src="'+esc(p.photo||'/cafe.svg')+'"><small>'+nameOf(p)+'</small><h2>'+esc(p.name)+'</h2><p>'+esc(p.address)+'</p></div><div class="row"><button id="later">Пропустить</button><button id="want" class="primary">♡ Хочу</button></div><p id="outcome" role="status"></p>')
+  let x,busy=false
+  const slide=$('slide')
+  slide.onpointerdown=e=>{x=e.clientX;slide.setPointerCapture(e.pointerId)}
+  slide.onpointermove=e=>{if(x!=null)slide.style.transform='translateX('+(e.clientX-x)+'px) rotate('+((e.clientX-x)/18)+'deg)'}
+  slide.onpointercancel=()=>{x=null;slide.style.transform=''}
+  slide.onpointerup=e=>{
+   const dx=e.clientX-x;slide.onpointercancel()
+   if(Math.abs(dx)>55)$(dx>0?'want':'later').click()
+  }
+  $('later').onclick=()=>{if(!busy)next()}
+  $('want').onclick=async()=>{
+    if(busy)return
+    busy=true
+    try{
+      const response=await api('like',{id:p.id,want:true})
+      await load()
+      if(response.match){
+        $('outcome').textContent='Вы оба хотите сюда!'
+        $('want').textContent='Дальше';$('want').onclick=next;feedback('medium')
+      }else next()
+    }catch(e){busy=false;$('outcome').textContent=e.message}
+  }
+ }
+ next()
+}
