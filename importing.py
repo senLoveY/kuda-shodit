@@ -26,3 +26,14 @@ def yandex(link):
             if e.code not in (301,302,303,307,308):return {}
             link=urljoin(link,e.headers['Location'])
     return {}
+
+def key(link):
+    u=urlparse(link)
+    if (u.hostname or '').endswith('.tiktok.com') or u.hostname=='tiktok.com':
+        match=re.search('/video/([0-9]+)',u.path)
+        if match:return 'tt:'+match[1]
+        return u.netloc.lower()+u.path.rstrip('/')
+    return link.split('#')[0].rstrip('/')
+
+def links(text):
+    return list(dict.fromkeys(url.rstrip('.,);]') for url in re.findall(r'https://[^\s<>"\x27]+',text) if len(url)<=1500))

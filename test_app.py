@@ -43,3 +43,8 @@ class Tests(unittest.TestCase):
         point=app.importing.yandex('https://yandex.ru/maps/157/minsk/?ll=20,50&pt=27.55,53.91')
         self.assertEqual((point['lat'],point['lng']),(53.91,27.55))
         self.assertFalse(app.importing.yandex('https://example.org/maps/?ll=21,51'))
+
+    def test_links(self):
+        k=app.importing.key
+        self.assertEqual(k('https://www.tiktok.com/@a/video/100?x=3'),k('https://m.tiktok.com/@a/video/100'))
+        self.assertNotEqual(k('https://yandex.ru/maps/?pt=1,2'),k('https://yandex.ru/maps/?pt=2,3'))

@@ -109,6 +109,13 @@ def extract(txt):
 
 def tg(method,**data):
     return request('https://api.telegram.org/bot'+TOKEN+'/'+method,data,timeout=60)['result']
+def add_draft(link,txt,uid):
+    with lock:
+        if link:
+            keys={importing.key(row[0]) for row in sql("select json_extract(data,'$.source') from places") if row[0]}
+            if importing.key(link) in keys:return None
+        return save(dict(draft=True,note=txt,source=link),uid)
+
 def receive(msg):
     if msg['chat']['type']!='private': return
     uid=str(msg['from']['id'])
@@ -119,8 +126,10 @@ def receive(msg):
         match=re.search(r'https://\S+',txt)
         link=match[0] if match else ''
         raw=txt.replace(link,'') if link else txt
-        with lock:
-            d=save(dict(draft=True,note=txt,source=link),uid)
+        d=add_draft(link,txt,uid)
+        if not d:
+            tg('sendMessage',chat_id=uid,text='Эта ссылка уже сохранена.')
+            return
         try: d.update(importing.yandex(link))
         except OSError: pass
         try: raw+=' '+(caption(link) or '')
