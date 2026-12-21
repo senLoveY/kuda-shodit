@@ -26,6 +26,8 @@ def telegram(file,tg,token,video=False):
 
 def video_text(path):
     result=[]
+    try: result.append(transcribe(path))
+    except Exception: print('Речь не распознана, продолжаю с кадрами',flush=True)
     with tempfile.TemporaryDirectory() as tmp:
         frames=Path(tmp)/'frame-%03d.jpg'
         run(['ffmpeg','-nostdin','-loglevel','error','-protocol_whitelist','file,pipe','-i',str(path),
@@ -34,3 +36,12 @@ def video_text(path):
             try:result.extend(ocr(frame).splitlines())
             except (OSError,subprocess.SubprocessError):break
     return '\n'.join(dict.fromkeys(result))[:3500]
+
+_model=None
+def transcribe(path):
+    global _model
+    from faster_whisper import WhisperModel
+    if _model is None:
+        _model=WhisperModel(os.getenv('WHISPER_MODEL','tiny'),device='cpu',compute_type='int8')
+    parts,_=_model.transcribe(str(path),language='ru',beam_size=2,clip_timestamps='0,90')
+    return ' '.join(s.text.strip() for s in parts)
