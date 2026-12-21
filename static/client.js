@@ -571,8 +571,18 @@ $('random').onclick = () => {
     options = shown
   }
   const p = options[Math.floor(Math.random() * options.length)]
-  skipped.add(p.id)
-  detail(p)
+  const draw=$('draw')
+  if(options.length===1||matchMedia('(prefers-reduced-motion: reduce)').matches){skipped.add(p.id);return detail(p)}
+  let ticks=0
+  draw.showModal()
+  draw.querySelector('button').onclick=()=>draw.close()
+  function tick(){
+    if(!draw.open)return
+    draw.querySelector('h2').textContent=ticks<9?options[ticks%options.length].name:p.name
+    if(ticks++<10)return setTimeout(tick,55+ticks*ticks*3)
+    skipped.add(p.id);draw.close();feedback('medium');detail(p)
+  }
+  tick()
 }
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) load()
