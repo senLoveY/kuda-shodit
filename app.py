@@ -131,6 +131,12 @@ def receive(msg):
         except Exception: pass
         reply='Сохранил в «Разобрать». Проверьте адрес и отметьте место на карте.'
     tg('sendMessage',chat_id=uid,text=reply,reply_markup={'inline_keyboard':[[{'text':'Куда сходить ↗','web_app':{'url':URL}}]]})
+def notify_added(uid,name):
+    for other in IDS-{uid}:
+        try: tg('sendMessage',chat_id=other,text='Новое место на вашей карте — '+name,
+                reply_markup={'inline_keyboard':[[{'text':'Открыть карту','web_app':{'url':URL}}]]})
+        except Exception: print('Не удалось отправить уведомление',flush=True)
+
 def poll():
     offset=0
     while True:
@@ -174,7 +180,11 @@ class Handler(BaseHTTPRequestHandler):
             p=json.loads(self.rfile.read(n))
             if self.path=='/search': return self.send(search(p['q']))
             with lock:
-                if self.path=='/save': result=save(p,uid)
+                if self.path=='/save':
+                    new=not p.get('id') or bool(sql("select 1 from places where id=? and json_extract(data,'$.draft')=1",p.get('id')))
+                    result=save(p,uid)
+                    if new and not result['draft'] and TOKEN and env('NOTIFY_PARTNER')=='1':
+                        threading.Thread(target=notify_added,args=(uid,result['name']),daemon=True).start()
                 elif self.path=='/delete':
                     result=sql('delete from places where id=?',p['id'])
                     sql('delete from memories where place=?',p['id'])
