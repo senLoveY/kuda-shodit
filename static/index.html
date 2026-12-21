@@ -55,7 +55,11 @@
       </section>
     </main>
     <dialog id="extra"><div class="row"><h2>Вдвоём</h2><button class="close" onclick="this.closest('dialog').close()">✕</button></div>
-      <section id="options"><button class="choice" id="suggest">Куда сегодня?</button><details><summary>Импорт ссылок</summary><label>До 100 ссылок, по одной в строке<textarea id="links" rows="4"></textarea></label><input id="linkFile" type="file" accept=".txt,.csv,.json"><button class="choice" id="import">В черновики</button><small id="batchStatus"></small></details><button class="choice" id="calendar">Планы</button><label>Коллекция<select id="shelf"></select></label><button class="choice" id="swipe">Выбрать вдвоём · свайпы</button><button class="choice" id="profile" hidden></button></section>
+      <section id="options">
+<details><summary>Скриншот или видео</summary>
+<label>Распознать текст и речь · до 20 МБ<input type="file" id="clip" accept="image/jpeg,image/png,video/mp4,video/quicktime"></label>
+<small>Оригинал удаляется после обработки. Если настроен DeepSeek, распознанный текст отправляется в модель.</small>
+<button class="choice" id="scan">Распознать</button><small id="scanStatus" role="status"></small></details><button class="choice" id="suggest">Куда сегодня?</button><details><summary>Импорт ссылок</summary><label>До 100 ссылок, по одной в строке<textarea id="links" rows="4"></textarea></label><input id="linkFile" type="file" accept=".txt,.csv,.json"><button class="choice" id="import">В черновики</button><small id="batchStatus"></small></details><button class="choice" id="calendar">Планы</button><label>Коллекция<select id="shelf"></select></label><button class="choice" id="swipe">Выбрать вдвоём · свайпы</button><button class="choice" id="profile" hidden></button></section>
     </dialog>
     <dialog id="album"><div class="row"><h2>Воспоминания</h2><button class="close" onclick="this.closest('dialog').close()">✕</button></div>
     <form id="memory"><label>Дата<input type="date" id="day" required></label><label>Впечатления<textarea id="story" maxlength="1000"></textarea></label><input id="snapshot" type="file" accept="image/*"><button class="choice">Добавить в альбом</button><small id="albumError"></small></form><section id="entries"></section></dialog>

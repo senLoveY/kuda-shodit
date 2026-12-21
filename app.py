@@ -137,7 +137,7 @@ def enrich(d,raw):
     try: info=extract(raw)
     except Exception: info={}
     try:
-        d.update(name=info.get('name') or d.get('name',''),address=info.get('address',''),note=(raw.strip() or txt)[:3000])
+        d.update(name=str(info.get('name') or d.get('name',''))[:100],address=str(info.get('address') or '')[:350],note=(raw.strip() or txt)[:3000])
         with lock:
             sql("update places set data=? where id=? and json_extract(data,'$.draft')=1",json.dumps(d),d['id'])
     except Exception: pass
@@ -237,11 +237,20 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             if not TOKEN and self.headers.get('Host') not in ('127.0.0.1:'+str(PORT),'localhost:'+str(PORT)): return self.send({},403)
-            if self.headers.get('Content-Type')!='application/json': return self.send({},415)
+            upload=self.path in ('/screenshot','/video')
+            if self.headers.get('Content-Type')!=('application/octet-stream' if upload else 'application/json'):return self.send({},415)
             uid=user(self.headers.get('X-Telegram',''))
             if not uid: return self.send({'error':'Откройте через своего бота'},403)
             if not TOKEN and self.headers.get('X-Demo')=='second': uid='second'
             n=int(self.headers.get('Content-Length',0))
+            if upload:
+                if not 0<n<=20_000_000:return self.send({'error':'Лимит файла 20 МБ'},413)
+                try:raw=media.upload(self.rfile.read(n),self.path=='/video')
+                except Exception:return self.send({'error':'Не удалось разобрать файл. Проверьте формат и зависимости распознавания.'},422)
+                if not raw:return self.send({'error':'Не нашли текста или речи'},422)
+                draft=add_draft('',raw,uid)
+                enrich(draft,raw)
+                return self.send({'id':draft['id']})
             if not 0<n<800000: return self.send({},413)
             p=json.loads(self.rfile.read(n))
             if self.path=='/yandex':return self.send(importing.yandex(p['link']))

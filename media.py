@@ -55,3 +55,9 @@ def tiktok(link):
              '--match-filter','duration <= 180','-o',str(path),'--',link],70)
         if path.is_file() and path.stat().st_size<=21_000_000:return video_text(path)
         return ''
+
+def upload(data,video):
+    with slots,tempfile.TemporaryDirectory() as tmp:
+        path=Path(tmp)/('clip.mp4' if video else 'image.jpg')
+        path.write_bytes(data)
+        return video_text(path) if video else ocr(path)

@@ -812,3 +812,21 @@ $('route').onclick=async()=>{
  b.onclick=()=>tg?.initData?tg.openLink(url):window.open(url,'_blank','noopener')
  out.append(b);$('route').textContent='Другой вариант'
 }
+$('scan').onclick=async()=>{
+ const file=$('clip').files[0],status=$('scanStatus')
+ if(!file||file.size>20000000)return status.textContent='Выберите файл до 20 МБ'
+ status.textContent='Читаем файл… Результат появится в «Разобрать».'
+ $('scan').disabled=true
+ try{
+  const r=await fetch(file.type.startsWith('video/')?'/video':'/screenshot',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Telegram':tg?.initData||'','X-Demo':sessionStorage.getItem('profile')||'demo'},body:file})
+  const result=await r.json()
+  if(!r.ok)throw Error(result.error||'Ошибка распознавания')
+  $('clip').value='';status.textContent='Готово. Проверьте черновик.'
+  await load()
+  if($('extra').open){
+    $('extra').close()
+    const saved=db.places.find(p=>p.id===result.id)
+    if(saved)edit(saved)
+  }
+ }catch(err){status.textContent=err.message}finally{$('scan').disabled=false}
+}
