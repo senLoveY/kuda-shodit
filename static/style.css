@@ -855,3 +855,4 @@ header{gap:4px}
 #chips button{flex:none}
 .pin img.portrait{aspect-ratio:1;max-width:none!important;width:46px!important;height:46px!important;object-fit:cover}
 .pin{display:flex;align-items:center;justify-content:center}
+summary{padding:14px 0;cursor:pointer;font-size:15px;font-weight:600}details{border-bottom:1px solid var(--line)}

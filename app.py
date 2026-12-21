@@ -116,13 +116,45 @@ def add_draft(link,txt,uid):
             if importing.key(link) in keys:return None
         return save(dict(draft=True,note=txt,source=link),uid)
 
+def enrich(d,raw):
+    link=d['source']
+    txt=d['note']
+    try: d.update(importing.yandex(link))
+    except OSError: pass
+    try: raw+=' '+(caption(link) or '')
+    except Exception: pass
+    try: info=extract(raw)
+    except Exception: info={}
+    try:
+        d.update(name=info.get('name') or d.get('name',''),address=info.get('address',''),note=raw.strip() or txt)
+        with lock:
+            sql("update places set data=? where id=? and json_extract(data,'$.draft')=1",json.dumps(d),d['id'])
+    except Exception: pass
+
+def batch(text,uid):
+    links=importing.links(text)
+    if not links or len(links)>100:raise ValueError('Нужно от 1 до 100 ссылок HTTPS')
+    drafts=[d for link in links if (d:=add_draft(link,link,uid))]
+    def run():
+        for d in drafts:
+            try: enrich(d,'')
+            except Exception: pass
+            time.sleep(2)
+    if drafts:threading.Thread(target=run,daemon=True).start()
+    return {'saved':len(drafts),'skipped':len(links)-len(drafts)}
+
 def receive(msg):
     if msg['chat']['type']!='private': return
     uid=str(msg['from']['id'])
     if uid not in IDS: return
     txt=msg.get('text',msg.get('caption','')).strip()
     reply='Пришлите название и адрес или ссылку на TikTok.'
-    if txt and not txt.startswith('/'):
+    if len(importing.links(txt))>1:
+        try:
+            result=batch(txt,uid)
+            reply=f"В разборе {result['saved']}, уже были {result['skipped']}."
+        except ValueError as e:reply=str(e)
+    elif txt and not txt.startswith('/'):
         match=re.search(r'https://\S+',txt)
         link=match[0] if match else ''
         raw=txt.replace(link,'') if link else txt
@@ -130,17 +162,7 @@ def receive(msg):
         if not d:
             tg('sendMessage',chat_id=uid,text='Эта ссылка уже сохранена.')
             return
-        try: d.update(importing.yandex(link))
-        except OSError: pass
-        try: raw+=' '+(caption(link) or '')
-        except Exception: pass
-        try: info=extract(raw)
-        except Exception: info={}
-        try:
-            d.update(name=info.get('name') or d.get('name',''),address=info.get('address',''),note=raw.strip() or txt)
-            with lock:
-                sql("update places set data=? where id=? and json_extract(data,'$.draft')=1",json.dumps(d),d['id'])
-        except Exception: pass
+        enrich(d,raw)
         reply='Сохранил в «Разобрать». Проверьте адрес и отметьте место на карте.'
     tg('sendMessage',chat_id=uid,text=reply,reply_markup={'inline_keyboard':[[{'text':'Куда сходить ↗','web_app':{'url':URL}}]]})
 def notify_added(uid,name):
@@ -191,6 +213,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<n<800000: return self.send({},413)
             p=json.loads(self.rfile.read(n))
             if self.path=='/yandex':return self.send(importing.yandex(p['link']))
+            if self.path=='/import':return self.send(batch(p['text'],uid))
             if self.path=='/search': return self.send(search(p['q']))
             with lock:
                 if self.path=='/save':

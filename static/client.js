@@ -738,3 +738,16 @@ $('source').onchange=async()=>{
  if(!$('title').value)$('title').value=point.name
  $('error').textContent='Координаты из ссылки. Проверьте точку перед сохранением.'
 }
+$('linkFile').onchange=async()=>{
+ const file=$('linkFile').files[0]
+ if(!file)return
+ if(file.size>5000000){$('batchStatus').textContent='Выберите файл меньше 5 МБ';return}
+ $('links').value=((await file.text()).replaceAll('\\/','/').match(/https:\/\/[^\s"<>']+/g)||[]).join('\n')
+}
+$('import').onclick=async()=>{
+ try{
+ const result=await api('import',{text:$('links').value})
+ $('extra').close();$('shelf').value='';$('tabs').lastChild.click();await load()
+ toast('Добавлено: '+result.saved+' · уже было: '+result.skipped)
+ }catch(e){$('batchStatus').textContent=e.message}
+}
