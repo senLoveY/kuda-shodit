@@ -1,0 +1,155 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Куда сходить</title><link rel="stylesheet" href="/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:920px;background:#faf7ee;color:#192f27;font:16px system-ui}main{padding:18px}header,.row,nav{display:flex;align-items:center;gap:8px}header{justify-content:space-between;margin:10px 0 20px}h1,h2,p{margin:6px 0}h1{font: bold clamp(26px,6vw,42px) Georgia;letter-spacing:-1px}small{color:#596b61}button,input,textarea,select,a.btn{border:0;border-radius:16px;padding:12px;background:white;color:inherit;font:inherit;min-width:0}button,a.btn{font-weight:600;cursor:pointer;white-space:nowrap}button:hover{filter:brightness(.94)}.green,nav .on{background:#184738;color:white}.hot{background:#ffbb98}nav,.scroll{overflow:auto;padding:6px 0}#map{height:clamp(270px,44vh,490px);border-radius:24px;margin:12px 0;background:#e5e9dd}input,select,textarea{width:100%;margin:5px 0;border:1px solid #e8e4da}article{display:flex;align-items:center;gap:14px;padding:12px;background:white;margin:10px 0;border-radius:22px;cursor:pointer;overflow-wrap:anywhere}article div{flex:1;min-width:0}article img,.tile{width:74px;height:74px;border-radius:16px;object-fit:cover}.tile{display:grid;place-items:center;background:#ffebda;font-size:30px}.pin{display:grid;place-items:center;background:#fff;border:3px solid #164738;border-radius:100%;font-size:20px;box-shadow:0 3px 8px #0003}dialog{border:none;background:#faf7ee;color:inherit;border-radius:24px;padding:20px;width:min(94vw,480px);overflow-wrap:anywhere}dialog::backdrop{background:#13251d77}.cover{width:100%;max-height:250px;object-fit:cover;border-radius:16px}a{color:#215841}#toast{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#193b31;color:white;border-radius:12px;padding:12px;z-index:2000;width:max-content;max-width:90%}#toast:empty{display:none}#results button{white-space:normal;text-align:left;width:100%;margin-bottom:4px}#detail p{white-space:pre-line;margin:14px 0}.btn{display:block;text-align:center;text-decoration:none;margin:12px 0}#detail .green{background:#184738;color:white}#hint{padding:8px;background:#ffdfbc;border-radius:12px}
+</style>
+<!--tg--><script src="/leaflet.js"></script>
+<main><header><div><small id="brand">НАША КАРТА</small><h1>Куда сходить</h1></div><button class="green" id="add">＋ Место</button></header>
+<nav id="tabs"></nav>
+<div class="row"><input id="filter" placeholder="Поиск по местам"><select id="category" style="width:44%"></select></div>
+<div id="hint" hidden>Нажмите на нужную точку карты <button id="cancel">Отмена</button></div>
+<div id="map"></div>
+<div class="row scroll"><button id="gps">◎ Я здесь</button><button id="point">⚑ Отсюда</button><button id="random" class="hot">Выбрать за нас</button></div>
+<h2 id="count"></h2><section id="cards"></section></main>
+<dialog id="detail"></dialog>
+<dialog id="edit"><form id="form">
+<div class="row"><h2>Место</h2><button type="button" style="margin-left:auto" onclick="this.closest('dialog').close()">✕</button></div>
+<input id="title" placeholder="Название" required maxlength="100"><select id="kind"></select>
+<div class="row"><input id="address" placeholder="Город, улица, дом"><button type="button" id="find">Найти</button></div>
+<div id="results"></div><small id="coords"></small>
+<button type="button" id="pick">Указать на карте</button>
+<textarea id="note" rows="3" placeholder="Чем понравилось?"></textarea>
+<input id="source" placeholder="TikTok или сайт · https://" type="url">
+<input id="menu" placeholder="Меню · https://" type="url">
+<label>Фото<input id="photo" type="file" accept="image/*"></label>
+<div class="row"><button class="green">Сохранить</button><button id="remove" type="button">Удалить</button></div><p id="error"></p></form></dialog>
+<div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id),tg=window.Telegram?.WebApp
+tg?.ready();tg?.expand()
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const cats=['☕ Кафе','🍕 Еда','🌿 Прогулки','🎨 Творчество','🎬 Досуг','✨ Другое']
+$('kind').innerHTML=cats.map(c=>'<option>'+c+'</option>').join('')
+$('category').innerHTML='<option value="">Все категории</option>'+$('kind').innerHTML
+const map=L.map('map').setView([53.9,27.56],11), pins=L.layerGroup().addTo(map)
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://osm.org/copyright">OpenStreetMap</a>'}).addTo(map)
+let db={places:[]},tab=0,origin,mode='',item={},pos,shown=[],timer,skipped=new Set()
+function toast(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',4000)}
+async function api(action,p={}){
+ const r=await fetch('/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Telegram':tg?.initData||''},body:JSON.stringify(p)})
+ const d=await r.json()
+ if(!r.ok)throw Error(d.error||'Ошибка запроса')
+ return d
+}
+window.onunhandledrejection=e=>toast(e.reason.message)
+const dist=p=>origin?map.distance(origin,p):0
+function render(){
+ pins.clearLayers()
+ if(origin)L.circleMarker(origin,{radius:9,fillOpacity:1}).addTo(pins)
+ $('tabs').replaceChildren()
+ ;['Карта','♡ Хотим оба','Были','Разобрать · '+db.places.filter(p=>p.draft).length].forEach((name,i)=>{
+ const b=document.createElement('button');b.textContent=name;b.className=i===tab?'on':''
+ b.onclick=()=>{tab=i;$('category').value=$('filter').value='';render()};$('tabs').append(b)})
+ shown=db.places.filter(p=>(tab===3?p.draft:!p.draft&&(tab===2?p.visited:!p.visited&&(tab===0||p.likes.length===2)))&&
+ (!$('category').value||p.category===$('category').value)&&[p.name,p.address,p.note].join(' ').toLowerCase().includes($('filter').value.toLowerCase()))
+ if(origin&&tab!==3)shown.sort((a,b)=>dist(a)-dist(b))
+ $('cards').replaceChildren()
+ $('count').textContent=(origin&&tab!==3?'Сначала ближайшие':'Места')+' · '+shown.length
+ if(!shown.length)$('cards').textContent=tab===3?'Здесь появятся сообщения из бота.':'Пока пусто. Добавьте место или измените фильтры.'
+ for(const p of shown){
+ const emoji=esc(p.category.split(' ')[0]||'📌')
+ if(!p.draft)L.marker(p,{icon:L.divIcon({html:emoji,className:'pin',iconSize:[40,40]})}).addTo(pins).on('click',()=>detail(p))
+ const a=document.createElement('article')
+ a.innerHTML=(p.photo?'<img src="'+esc(p.photo)+'">':'<span class="tile">'+emoji+'</span>')+'<div><b>'+esc(p.name||'Уточнить адрес')+'</b><p>'+esc((p.address||p.note).slice(0,95))+'</p><small>'+esc(p.category)+' '+(origin&&!p.draft?' · '+Math.round(dist(p))+' м по прямой':'')+'</small></div>›'
+ a.onclick=()=>p.draft?edit(p):detail(p);$('cards').append(a)
+ }
+}
+async function load(first=false){
+ db=await api('list');render()
+ if(db.uid==='demo')$('brand').textContent='ЛОКАЛЬНАЯ КАРТА'
+ if(first&&shown.length)map.fitBounds(shown.map(p=>[p.lat,p.lng]),{maxZoom:15,padding:[30,30]})
+}
+function detail(p){
+ const d=$('detail')
+ const route='https://yandex.ru/maps/?rtext='+(origin?[origin.lat,origin.lng].join(','):'')+'~'+p.lat+','+p.lng+'&rtt='
+ d.innerHTML='<header><small>'+esc(p.category)+' · '+(p.by===db.uid?'Добавлено мной':'Добавлено партнёром')+'</small><button id="close">✕</button></header>'+
+ (p.photo?'<img class="cover" src="'+esc(p.photo)+'">':'')+'<h2>'+esc(p.name)+'</h2><p>'+esc(p.address)+'</p><p>'+esc(p.note)+'</p>'+
+ ['menu','source'].map((k,i)=>p[k]?'<a target="_blank" rel="noopener noreferrer" href="'+esc(p[k])+'">'+(i?'Источник':'Меню')+'</a> ':'').join('')+
+ '<p>Маршрут в Яндекс Картах</p><div class="row"><select id="way"><option value="pd">Пешком</option><option value="auto">На машине</option><option value="mt">Транспорт</option></select><button class="green" id="go">Поехали ↗</button></div><div class="row scroll"><button id="like">'+(p.likes.includes(db.uid)?'♥ Хочу':'♡ Хочу')+'</button><button id="visit">'+(p.visited?'Вернуть':'Мы были')+'</button><button id="change">Изменить</button></div>'
+ $('close').onclick=()=>d.close()
+ $('go').onclick=()=>{const url=route+$('way').value;tg?.initData?tg.openLink(url):window.open(url,'_blank','noopener')}
+ $('like').onclick=async()=>{await api('like',{id:p.id});d.close();await load()}
+ $('visit').onclick=async()=>{await api('save',{...p,visited:!p.visited});d.close();await load()}
+ $('change').onclick=()=>{d.close();edit(p)}
+ d.showModal()
+}
+function place(ll){
+ pos=L.latLng(ll);map.setView(pos,16)
+ $('coords').textContent=pos.lat.toFixed(5)+', '+pos.lng.toFixed(5)
+}
+function edit(p={}){
+ item=p;pos=null;$('form').reset()
+ $('results').replaceChildren();$('error').textContent=$('coords').textContent=''
+ $('title').value=p.name||'';$('kind').value=p.category||cats[0]
+ for(const k of ['address','source','menu','note'])$(k).value=p[k]||''
+ $('remove').hidden=!p.id
+ if(p.lat!=null)place(p)
+ $('edit').showModal()
+}
+$('address').oninput=()=>{pos=null;$('coords').textContent='';$('results').replaceChildren()}
+$('find').onclick=async()=>{
+ const q=$('address').value||$('title').value
+ if(!q)return
+ $('results').textContent='Ищем…'
+ try{
+ const matches=await api('search',{q:[q,db.city].filter(Boolean).join(', ')})
+ if(q!==($('address').value||$('title').value))return
+ $('results').textContent=matches.length?'':'Не нашли. Укажите точку на карте.'
+ for(const m of matches){
+ const b=document.createElement('button');b.type='button';b.textContent=m.address
+ b.onclick=()=>{place(m);$('address').value=m.address;$('results').replaceChildren()}
+ $('results').append(b)
+ if(matches.length===1)b.click()
+ }
+ }catch(e){$('results').textContent=e.message}
+}
+$('remove').onclick=async()=>{if(confirm('Удалить у обоих?')){await api('delete',{id:item.id});$('edit').close();await load()}}
+async function photo(file){
+ if(!file)return item.photo||''
+ const img=await createImageBitmap(file),c=document.createElement('canvas'),s=Math.min(1,850/Math.max(img.width,img.height))
+ c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height)
+ const data=c.toDataURL('image/jpeg',.72)
+ if(data.length>600000)throw Error('Выберите фото поменьше')
+ return data
+}
+$('form').onsubmit=async e=>{
+ e.preventDefault()
+ try{
+ if(!pos)throw Error('Найдите адрес или укажите точку на карте')
+ const name=$('title').value.trim()
+ if(db.places.some(p=>!p.draft&&p.id!==item.id&&map.distance(p,pos)<60&&p.name.toLowerCase()===name.toLowerCase())&&!confirm('Такое место уже есть рядом. Добавить ещё раз?'))return
+ await api('save',{...item,draft:false,name,lat:pos.lat,lng:pos.lng,category:$('kind').value,address:$('address').value,note:$('note').value,menu:$('menu').value,source:$('source').value,photo:await photo($('photo').files[0])})
+ $('edit').close();tab=item.visited?2:0;$('category').value=$('filter').value='';await load()
+ }catch(err){$('error').textContent=err.message}
+}
+function select(m){mode=m;$('hint').hidden=!m}
+$('pick').onclick=()=>{$('edit').close();select('place');$('map').scrollIntoView({block:'center'})}
+$('point').onclick=()=>select('from')
+$('cancel').onclick=()=>{if(mode==='place')$('edit').showModal();select('')}
+map.on('click',e=>{
+ if(mode==='place'){place(e.latlng.wrap());$('edit').showModal()}
+ else if(mode==='from'){origin=e.latlng.wrap();render()}
+ select('')
+})
+$('gps').onclick=()=>navigator.geolocation.getCurrentPosition(({coords:c})=>{origin=L.latLng(c.latitude,c.longitude);map.setView(origin,14);render()},()=>toast('Выберите точку кнопкой «Отсюда»'),{timeout:10000})
+$('filter').oninput=$('category').onchange=render
+$('add').onclick=()=>{select('');edit()}
+$('random').onclick=()=>{
+ if(!shown.length||tab===3)return toast('Выберите список с местами на карте')
+ let options=shown.filter(p=>!skipped.has(p.id))
+ if(!options.length){skipped.clear();options=shown}
+ const p=options[Math.floor(Math.random()*options.length)];skipped.add(p.id);detail(p)
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()})
+load(true)
+</script></html>

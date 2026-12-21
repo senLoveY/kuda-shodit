@@ -1,0 +1,40 @@
+import os, tempfile, unittest, json, hmac, time
+from urllib.parse import urlencode
+from unittest.mock import patch
+from pathlib import Path
+
+tmp = tempfile.TemporaryDirectory()
+with patch.dict(os.environ, DB_PATH=str(Path(tmp.name)/'test.db'), BOT_TOKEN=''):
+    import app
+
+class Tests(unittest.TestCase):
+    def test_place(self):
+        p = app.save(dict(name='Сад',lat=0,lng=0),'1')
+        p['visited'] = True
+        updated = app.save(p,'2')
+        self.assertTrue(updated['visited'])
+        self.assertEqual(updated['by'],'1')
+        self.assertEqual(len(app.sql('select id from places')),1)
+
+    def test_validation(self):
+        for p in [dict(name='Парк'),dict(name='Парк',lat=95,lng=2),dict(draft=True,menu='javascript:void(0)')]:
+            with self.assertRaises(ValueError):
+                app.save(p,'1')
+
+    def test_bot(self):
+        msg=dict(chat=dict(type='private'),text='https://vt.tiktok.com/example/',**{'from':{'id':1}})
+        with patch.object(app,'IDS',{'1','2'}),patch.object(app,'tg'),patch.object(app,'caption',side_effect=TimeoutError),patch.object(app,'KEY',None):
+            app.receive(msg)
+            d=json.loads(app.sql("select data from places where json_extract(data,'$.draft')=1")[0][0])
+            self.assertEqual(d['source'],msg['text'])
+            app.sql('delete from places where id=?',d['id'])
+
+    def test_access(self):
+        with patch.object(app,'TOKEN','test'),patch.object(app,'IDS',{'1','2'}):
+            key=hmac.digest(b'WebAppData',b'test','sha256')
+            for uid,age,expected in [(1,0,'1'),(3,0,None),(2,90000,None)]:
+                fields=dict(auth_date=str(int(time.time())-age),user=json.dumps({'id':uid}))
+                data='\n'.join(k+'='+v for k,v in fields.items())
+                fields['hash']=hmac.digest(key,data.encode(),'sha256').hex()
+                self.assertEqual(app.user(urlencode(fields)),expected)
+                self.assertIsNone(app.user(urlencode(fields)+'x'))
