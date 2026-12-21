@@ -834,3 +834,10 @@ footer {
  .sheet .empty{padding-top:2px}
  .sheet{z-index:4}
 }
+#chips{display:flex;gap:6px;grid-area:map;z-index:4;align-self:start;margin:71px var(--g) 0;overflow:auto;scrollbar-width:none;padding-bottom:5px}
+#chips button{font-size:13px;font-weight:500;min-height:34px;background:var(--paper);padding:0 12px;border-radius:20px;box-shadow:0 2px 4px #172e501c}
+#chips button[aria-pressed=true]{background:#c93620;color:white}
+main:is(.picking,.drafts) #chips{display:none}
+@media(min-width:761px){#chips{margin:18px 16px 0 84px}}
+@media(max-width:760px){main.list #chips{grid-area:search;margin:57px var(--g) 0}.search{align-self:start}}
+@media(max-height:600px){main #chips{display:none}}

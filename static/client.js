@@ -101,7 +101,7 @@ function fit() {
   if (shown.length && tab !== 3)
     map.fitBounds(
       shown.map((p) => [p.lat, p.lng]),
-      { maxZoom: 15, paddingTopLeft: [32, 95], paddingBottomRight: [65, 42], animate: false },
+      { maxZoom: 15, paddingTopLeft: [32, 150], paddingBottomRight: [65, 42], animate: false },
     )
 }
 $('switch').onclick = () => {
@@ -176,6 +176,22 @@ function render() {
     tabs.append(b)
   })
   layout()
+  const chips=$('chips')
+  chips.replaceChildren()
+  function chip(label,active,action){
+    const b=document.createElement('button')
+    b.textContent=label;b.setAttribute('aria-pressed',String(active));b.onclick=action;chips.append(b)
+  }
+  chip(origin?'Сбросить точку':'Рядом',!!origin,()=>{
+    if(!origin)return $('gps').click()
+    origin=null;render();fit()
+  })
+  for(const [i,c] of cats.entries()){
+    const on=$('category').value===c
+    chip(['Кафе','Поесть','Прогулки','Творчество','Досуг','Другое'][i],on,()=>{
+      $('category').value=on?'':c;$('category').onchange()
+    })
+  }
   shown = db.places.filter(
     (p) =>
       (tab === 3
