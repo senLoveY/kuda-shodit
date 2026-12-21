@@ -371,6 +371,7 @@ function detail(p) {
     '</h2><p class="address">' +
     esc(p.address)+(p.collection?'<br>Коллекция · '+esc(p.collection):'') +
     '</p>' +
+    (p.hours?'<p>'+esc(p.hours)+'</p>':'')+(p.price?'<p>'+esc(p.price)+' BYN на человека</p>':'')+
     (p.plan&&!p.visited?'<p class="note">Встреча · '+when(p.plan)+'</p>':'')+
     (p.note ? '<p class="note">' + esc(p.note) + '</p>' : '') +
     ['menu', 'source','credit']
@@ -449,6 +450,7 @@ function edit(p = {}) {
   $('kind').value = p.category || cats[0]
   for (const k of ['address', 'source', 'menu', 'note']) $(k).value = p[k] || ''
   $('remove').hidden = !p.id
+  $('hours').value=p.hours||'';$('price').value=p.price||''
   $('plan').value=p.plan||''
   $('collection').value=p.collection||''
   if (p.lat != null) place(p)
@@ -521,7 +523,7 @@ $('form').onsubmit = async (e) => {
       return
     await api('save', {
       ...item,
-      draft: false, plan:$('plan').value,collection:$('collection').value,
+      draft: false, hours:$('hours').value,price:$('price').value,plan:$('plan').value,collection:$('collection').value,
       name,
       lat: pos.lat,
       lng: pos.lng,
@@ -765,6 +767,14 @@ $('lookup').onclick=async()=>{
    b.onclick=()=>{item.photo=info.photo;item.credit=info.credit;$('photo').value='';$('fileName').textContent='Фото выбрано';b.remove()}
    $('found').append(b)
  }
+ for(const suggestion of info.suggestions||[]){
+   const link=document.createElement('a');link.href=suggestion.url;link.target='_blank';link.rel='noopener';link.textContent=suggestion.label+' ↗';$('found').append(link)
+   const b=document.createElement('button');b.type='button';b.className='choice'
+   b.textContent='Подставить: '+[suggestion.hours,suggestion.price&&suggestion.price+' BYN',suggestion.menu&&'меню'].filter(Boolean).join(' · ')
+   b.onclick=()=>{for(const key of ['price','hours','menu'])if(suggestion[key])$(key).value=suggestion[key];b.remove()}
+   $('found').append(b)
+ }
+ if(info.warning)$('found').append(info.warning)
  if(!$('found').childNodes.length)$('found').textContent='Совпадений нет. Заполните вручную.'
  }catch(err){$('found').textContent=err.message}
 }

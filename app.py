@@ -84,6 +84,10 @@ def save(p,uid):
     plan=p.get('plan','')
     d['plan']=datetime.strptime(plan,'%Y-%m-%dT%H:%M').isoformat(timespec='minutes') if plan else ''
     d['ratings']=prior.get('ratings',{})
+    d['hours']=str(p.get('hours',''))[:150]
+    price=str(p.get('price','')).strip()
+    if price and not 0<=float(price)<=100000: raise ValueError('Проверьте средний чек')
+    d['price']=price
     d.update(id=pid,by=prior.get('by',uid),draft=draft,visited=bool(p.get('visited')),likes=prior.get('likes',[]))
     sql('insert into places values(?,?) on conflict(id) do update set data=excluded.data',pid,json.dumps(d))
     return d
@@ -128,6 +132,7 @@ def enrich(d,raw):
     if env('VIDEO_IMPORT')=='1':
         try: raw+=' '+media.tiktok(link)
         except Exception: print('Ролик недоступен, использую описание',flush=True)
+    d.update(discover.facts(raw))
     try: info=extract(raw)
     except Exception: info={}
     try:

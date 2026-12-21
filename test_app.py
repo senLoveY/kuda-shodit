@@ -48,3 +48,8 @@ class Tests(unittest.TestCase):
         k=app.importing.key
         self.assertEqual(k('https://www.tiktok.com/@a/video/100?x=3'),k('https://m.tiktok.com/@a/video/100'))
         self.assertNotEqual(k('https://yandex.ru/maps/?pt=1,2'),k('https://yandex.ru/maps/?pt=2,3'))
+
+    def test_metadata(self):
+        facts=app.discover.facts
+        self.assertEqual(facts('10:30–20:00. Средний чек: 24,50 BYN'),dict(hours='10:30–20:00',price='24.50'))
+        self.assertNotIn('price',facts('Средний чек 30 USD'))
