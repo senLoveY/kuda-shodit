@@ -123,6 +123,35 @@ function keyboard() {
 }
 window.visualViewport?.addEventListener('resize', keyboard)
 keyboard()
+const groups=L.layerGroup().addTo(map)
+function cluster(){
+ groups.clearLayers()
+ const buckets=[]
+ for(const m of markers.values()){
+   const xy=map.project(m.getLatLng())
+   const found=buckets.find(b=>b.xy.distanceTo(xy)<48)
+   if(found) found.members.push(m)
+   else buckets.push({xy,members:[m]})
+ }
+ for(const {members} of buckets){
+   if(members.length===1){members[0].addTo(pins);continue}
+   members.forEach(m=>pins.removeLayer(m))
+   const bounds=L.latLngBounds(members.map(m=>m.getLatLng()))
+   L.marker(bounds.getCenter(),{icon:L.divIcon({className:'groupPin',html:String(members.length),iconSize:[46,46]})})
+    .on('click',()=>{
+      if(mode)return
+      if(map.getZoom()>=map.getMaxZoom() || bounds.getNorthEast().equals(bounds.getSouthWest())){
+        const choices=shown.filter(p=>members.includes(markers.get(p.id)))
+        const d=$('detail')
+        d.innerHTML='<div class="row"><h2>В этой точке</h2><button class="close">✕</button></div>'
+        d.querySelector('button').onclick=()=>d.close()
+        choices.forEach(p=>{const b=document.createElement('button');b.textContent=p.name;b.className='choice';b.onclick=()=>{d.close();detail(p)};d.append(b)})
+        d.showModal()
+      }else map.setView(bounds.getCenter(),Math.min(map.getZoom()+2,map.getMaxZoom()))
+    }).addTo(groups)
+ }
+}
+map.on('zoomend',cluster)
 const markers = new Map()
 const cards = $('cards')
 let scrollTimer
@@ -133,6 +162,7 @@ function focusPlace(p) {
     marker.setZIndexOffset(current ? 1000 : 0)
     marker.getElement()?.classList.toggle('selected', current)
   })
+  if(markers.has(p.id)&&!pins.hasLayer(markers.get(p.id)))map.setView(p,17,{animate:false})
   map.panTo(p, { animate: !matchMedia('(prefers-reduced-motion: reduce)').matches, duration: 0.25 })
 }
 cards.addEventListener('scroll', () => {
@@ -146,6 +176,7 @@ cards.addEventListener('scroll', () => {
 function render() {
   clearTimeout(scrollTimer)
   markers.clear()
+  groups.clearLayers()
   pins.clearLayers()
   if (origin) L.circleMarker(origin, { radius: 9, fillOpacity: 1 }).addTo(pins)
   const drafts = db.places.filter((p) => p.draft).length
@@ -300,6 +331,7 @@ function render() {
     a.onclick = () => (p.draft ? edit(p) : detail(p))
     $('cards').append(a)
   }
+  cluster()
 }
 async function load(first = false) {
   db = await api('list')

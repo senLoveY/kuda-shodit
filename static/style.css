@@ -841,3 +841,6 @@ main:is(.picking,.drafts) #chips{display:none}
 @media(min-width:761px){#chips{margin:18px 16px 0 84px}}
 @media(max-width:760px){main.list #chips{grid-area:search;margin:57px var(--g) 0}.search{align-self:start}}
 @media(max-height:600px){main #chips{display:none}}
+.groupPin{background:#203958;color:white;display:grid;place-items:center;border:3px solid white;box-shadow:0 2px 8px #0003;border-radius:50%;font:600 16px Golos}
+.picking .groupPin{pointer-events:none}
+.choice{display:flex;white-space:normal;width:100%;border-bottom:1px solid var(--line);padding:12px 0;text-align:left;justify-content:start}
