@@ -778,3 +778,19 @@ $('lookup').onclick=async()=>{
  if(!$('found').childNodes.length)$('found').textContent='Совпадений нет. Заполните вручную.'
  }catch(err){$('found').textContent=err.message}
 }
+$('suggest').onclick=()=>{$('extra').close();$('advice').showModal()}
+$('ask').onclick=async()=>{
+ const out=$('answers')
+ out.textContent='Выбираем…'
+ $('ask').disabled=true
+ try{
+ const result=await api('recommend',{query:$('query').value,budget:$('budget').value})
+ out.textContent=result.picks.length?(result.ai?'DeepSeek':'Локальная подборка'):'Подходящих мест нет. Попробуйте снять ограничение бюджета.'
+ for(const p of result.picks){
+   const b=document.createElement('button');b.className='choice'
+   b.textContent=p.name+(p.cost==null?'':' · '+p.cost/100+' BYN')+' — '+p.reason
+   b.onclick=()=>{$('advice').close();detail(db.places.find(x=>x.id===p.id))}
+   out.append(b)
+ }
+ }catch(e){out.textContent=e.message}finally{$('ask').disabled=false}
+}

@@ -55,10 +55,15 @@
       </section>
     </main>
     <dialog id="extra"><div class="row"><h2>Вдвоём</h2><button class="close" onclick="this.closest('dialog').close()">✕</button></div>
-      <section id="options"><details><summary>Импорт ссылок</summary><label>До 100 ссылок, по одной в строке<textarea id="links" rows="4"></textarea></label><input id="linkFile" type="file" accept=".txt,.csv,.json"><button class="choice" id="import">В черновики</button><small id="batchStatus"></small></details><button class="choice" id="calendar">Планы</button><label>Коллекция<select id="shelf"></select></label><button class="choice" id="swipe">Выбрать вдвоём · свайпы</button><button class="choice" id="profile" hidden></button></section>
+      <section id="options"><button class="choice" id="suggest">Куда сегодня?</button><details><summary>Импорт ссылок</summary><label>До 100 ссылок, по одной в строке<textarea id="links" rows="4"></textarea></label><input id="linkFile" type="file" accept=".txt,.csv,.json"><button class="choice" id="import">В черновики</button><small id="batchStatus"></small></details><button class="choice" id="calendar">Планы</button><label>Коллекция<select id="shelf"></select></label><button class="choice" id="swipe">Выбрать вдвоём · свайпы</button><button class="choice" id="profile" hidden></button></section>
     </dialog>
     <dialog id="album"><div class="row"><h2>Воспоминания</h2><button class="close" onclick="this.closest('dialog').close()">✕</button></div>
     <form id="memory"><label>Дата<input type="date" id="day" required></label><label>Впечатления<textarea id="story" maxlength="1000"></textarea></label><input id="snapshot" type="file" accept="image/*"><button class="choice">Добавить в альбом</button><small id="albumError"></small></form><section id="entries"></section></dialog>
+    <dialog id="advice"><div class="row"><h2>Куда сегодня?</h2><button class="close" onclick="this.closest('dialog').close()">✕</button></div>
+      <label>Что хочется?<textarea id="query" placeholder="Например, прогулка у воды"></textarea></label>
+      <label>Бюджет на двоих, BYN<input type="number" min="0" id="budget" placeholder="Любой"></label>
+      <small>При заданном бюджете учитываем только известные цены.</small>
+      <button class="choice" id="ask">Подобрать места</button><section id="answers"></section></dialog>
     <dialog id="deck" aria-label="Выбрать вдвоём"></dialog><dialog id="draw" aria-label="Выбираем место"><small>Сегодня идём в…</small><h2></h2><button class="choice">Отмена</button></dialog>
     <dialog id="detail" aria-label="Карточка места"></dialog>
     <dialog id="edit" aria-labelledby="formTitle">

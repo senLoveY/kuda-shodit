@@ -53,3 +53,9 @@ class Tests(unittest.TestCase):
         facts=app.discover.facts
         self.assertEqual(facts('10:30–20:00. Средний чек: 24,50 BYN'),dict(hours='10:30–20:00',price='24.50'))
         self.assertNotIn('price',facts('Средний чек 30 USD'))
+
+    def test_budget(self):
+        rows=[dict(id=str(i),name='Парк',category='Прогулки',address='Минск',lat=53.9,lng=27.5,price=v)
+              for i,v in enumerate(['','0','30','31'])]
+        result=app.planner.recommend(rows,'есть 60 рублей',None,None,None)
+        self.assertEqual([x['cost'] for x in result['picks']],[0,6000])

@@ -1,6 +1,7 @@
 from datetime import datetime
 import media
 import discover
+import planner
 import importing
 import os, json, sqlite3, time, threading, hmac, re, secrets, math
 from pathlib import Path
@@ -153,6 +154,10 @@ def batch(text,uid):
     if drafts:threading.Thread(target=run,daemon=True).start()
     return {'saved':len(drafts),'skipped':len(links)-len(drafts)}
 
+def recommend(p):
+    places=[json.loads(r[0]) for r in sql('select data from places order by rowid desc')]
+    return planner.recommend(places,str(p.get('query',''))[:500],p.get('budget'),request,KEY)
+
 def receive(msg):
     if msg['chat']['type']!='private': return
     uid=str(msg['from']['id'])
@@ -171,6 +176,11 @@ def receive(msg):
             if text:txt=(txt+' '+text).strip()
             elif not txt:reply='Не видно текста. Пришлите адрес сообщением.'
         except Exception:reply='Не удалось прочитать изображение. Пришлите текст или адрес.'
+    if txt.startswith('/ask ') or (txt.endswith('?') and not importing.links(txt)):
+        answer=recommend(dict(query=txt.removeprefix('/ask ')))
+        reply=('Подборка DeepSeek' if answer['ai'] else 'Локальный подбор')+'\n'
+        reply+='\n\n'.join(p['name']+' — '+p['reason'] for p in answer['picks']) or 'Нет подходящих мест с известной ценой.'
+        txt=''
     if len(importing.links(txt))>1:
         try:
             result=batch(txt,uid)
@@ -235,6 +245,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<n<800000: return self.send({},413)
             p=json.loads(self.rfile.read(n))
             if self.path=='/yandex':return self.send(importing.yandex(p['link']))
+            if self.path=='/recommend':return self.send(recommend(p))
             if self.path=='/import':return self.send(batch(p['text'],uid))
             if self.path=='/discover':
                 return self.send(discover.lookup(str(p['name'])[:100],env('CITY','Минск'),request))
